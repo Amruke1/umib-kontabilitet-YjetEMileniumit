@@ -28,9 +28,9 @@ public sealed class InventoryController(InventoryWorkflow workflow) : Controller
         return result.Created ? Created($"/api/documents/{result.Document.Id}", result.Document) : Ok(result.Document);
     });
 
-    [HttpPost("api/documents/{id:int}/actions/{action}")]
-    public Task<IActionResult> Change(int id, string action, CancellationToken ct) =>
-        Respond(async () => Ok(await workflow.Change(id, action, Role, User.Identity!.Name!, ct)));
+    [HttpPost("api/documents/{id:int}/actions/{operation}")]
+    public Task<IActionResult> Change(int id, string operation, CancellationToken ct) =>
+        Respond(async () => Ok(await workflow.Change(id, operation, Role, User.Identity!.Name!, ct)));
 
     [HttpGet("api/stock-movements")]
     public async Task<IActionResult> History([FromQuery] int? productId, [FromQuery] int? beforeId, CancellationToken ct) =>
