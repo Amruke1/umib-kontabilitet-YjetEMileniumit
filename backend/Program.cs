@@ -31,6 +31,7 @@ builder.Services.AddDbContext<AuthDbContext>((services, options) => options.UseN
     database => database.MigrationsHistoryTable("__EFMigrationsHistory", "auth")));
 builder.Services.AddApplicationSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<CustomerService>();
+builder.Services.AddScoped<InventoryWorkflow>();
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? (builder.Environment.IsDevelopment()
         ? ["http://127.0.0.1:5173", "http://localhost:5173"]

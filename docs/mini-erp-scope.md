@@ -7,8 +7,8 @@ Projekti universitar modelon një biznes me një magazinë dhe përdor EUR.
 | Hyrja dhe qasja | Katër role, sesion me cookie, menaxhim llogarish dhe ndryshim fjalëkalimi |
 | Klientët | Listim, shtim, ndryshim dhe fshirje sipas rolit |
 | Furnitorët dhe produktet | Katalog i lidhur me PostgreSQL, menaxhim nga administratori dhe shikim sipas rolit |
-| Blerjet dhe shitjet | Tabela të përgatitura. Rrjedha e punës dhe API-ja janë në plan |
-| Kontabiliteti dhe pagesat | Tabela, llogari shembull dhe rregulla të databazës. Postimi dhe raportet janë në plan |
+| Blerjet dhe shitjet | Draft me disa produkte, rezervim, konfirmim, anulim, postim dhe historik stoku |
+| Kontabiliteti dhe pagesat | Blerjet dhe shitjet pa TVSH krijojnë ditar automatik. Pagesat dhe raportet janë në plan |
 
 ## Llogaritë shembull
 
@@ -22,13 +22,13 @@ Projekti universitar modelon një biznes me një magazinë dhe përdor EUR.
 | 5000 | Kostoja e shitjes | 5100 | Qiraja |
 | 5200 | Shërbimet | 5300 | Shpenzime të tjera |
 
-Kodet janë zgjedhje pedagogjike për ushtrim. Kur të ndërtohet postimi automatik, këto kode mund të lidhen me transaksionet përkatëse.
+Kodet janë zgjedhje pedagogjike për ushtrim. Postimi i blerjeve dhe shitjeve përdor llogaritë e klientëve, furnitorëve, inventarit, të ardhurave dhe kostos së shitjes.
 
 ## Rregullat për fazën e ardhshme
 
-- Dokumentet do të ruajnë emrat, çmimet dhe totalet e përdorura në momentin e regjistrimit. Blerja lidhet me furnitorin dhe shitja me klientin.
-- Stoku i disponueshëm do të jetë stoku fizik minus rezervimet. Kostoja mesatare do të bazohet në vlerën e inventarit.
-- Postimi duhet të ruajë dokumentin, stokun dhe ditarin brenda një transaksioni. Pagesat duhen mbrojtur nga dyfishimi dhe nga shumat mbi mbetje.
+- Dokumentet ruajnë emrat, çmimet dhe totalet e përdorura në momentin e regjistrimit. Blerja lidhet me furnitorin dhe shitja me klientin.
+- Stoku i disponueshëm është stoku fizik minus rezervimet. Kostoja mesatare bazohet në vlerën e inventarit.
+- Postimi ruan dokumentin, stokun dhe ditarin brenda një transaksioni. Pagesat duhen mbrojtur nga dyfishimi dhe nga shumat mbi mbetje.
 - Në databazë periudhat nuk mund të mbivendosen. Ditari kërkon të paktën dy rreshta dhe debit të barabartë me kredit. Një ditar i kryer ruhet; korrigjimi planifikohet me kundërregjistrim.
 - Llogaritja dhe deklarimi tatimor, faturimi fiskal, kreditnotat e pjesshme dhe rikuperimi i fjalëkalimit mbeten punë të veçanta.
 
