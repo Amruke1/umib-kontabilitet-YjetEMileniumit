@@ -58,6 +58,9 @@ Remove-Item Env:ConnectionStrings__DefaultConnection -ErrorAction SilentlyContin
 
 ## 3. Ndërto dhe nis backend-in
 
+Para nisjes, zbato migrimin e llogarive sipas [faqes së hyrjes dhe roleve](roles-and-login.md)
+dhe krijo katalogun sipas [konfigurimit ERP](erp-setup.md).
+
 ```powershell
 dotnet build backend/MiniERP.Api.csproj
 dotnet run --project backend/MiniERP.Api.csproj --launch-profile http
@@ -68,22 +71,15 @@ ndalet me mesazh që kërkon `ConnectionStrings:DefaultConnection`.
 
 ## 4. Provo leximin dhe ruajtjen
 
-Në një terminal tjetër:
+Hyr si Administrator ose Shitës në faqen lokale dhe provo regjistrin e klientëve.
+Për testim nga një terminal tjetër, nga rrënja e projektit përdor skriptin:
 
 ```powershell
-Invoke-RestMethod -Uri 'http://localhost:5080/api/customers'
-
-$customerBody = @{
-    name = 'Klient Test PostgreSQL'
-    email = 'klient@example.com'
-    phone = '+383 44 123 456'
-} | ConvertTo-Json
-
-Invoke-RestMethod -Uri 'http://localhost:5080/api/customers' -Method Post -ContentType 'application/json' -Body $customerBody
+$credential = Get-Credential -Message 'Llogaria e aplikacionit Mini ERP'
+./scripts/Test-Customers.ps1 -BaseUrl 'http://localhost:5080' -Credential $credential
 ```
 
-POST duhet të kthejë HTTP 201 me klientin dhe ID-në e gjeneruar nga PostgreSQL.
-Në pgAdmin, në `mini_erp`, kontrollo:
+Pasi të ruash një klient prove nga faqja, në pgAdmin, në `mini_erp`, kontrollo:
 
 ```sql
 SELECT id, name, email, phone
@@ -91,9 +87,8 @@ FROM public.customers
 ORDER BY id;
 ```
 
-Ndal backend-in me `Ctrl+C`, nise përsëri dhe përsërit GET. Klienti duhet të
-jetë ende në listë. Rifreskimi i faqes së React duhet të shfaqë të njëjtat të
-dhëna. Çdo POST i testit shton një regjistrim të ri fiktiv.
+Ndal backend-in me `Ctrl+C`, nise përsëri dhe rifresko faqen. Klienti duhet të
+jetë ende në listë.
 
 Provo gjithashtu emër bosh ose vetëm hapësira dhe email të pavlefshëm: API-ja
 duhet të kthejë HTTP 400 dhe të mos ruajë klientin. Email-i dhe telefoni mund

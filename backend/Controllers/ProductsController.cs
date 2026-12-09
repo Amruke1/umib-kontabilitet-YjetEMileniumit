@@ -19,11 +19,12 @@ public sealed partial class ProductsController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<ProductResponse>>> Get(CancellationToken ct) =>
-        await Products().OrderBy(product => product.Sku).ToListAsync(ct);
+        await ProjectProducts(db.Products.AsNoTracking().OrderBy(product => product.Sku)).ToListAsync(ct);
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ProductResponse>> GetOne(int id, CancellationToken ct) =>
-        await Products().SingleOrDefaultAsync(product => product.Id == id, ct) is { } product
+        await ProjectProducts(db.Products.AsNoTracking().Where(product => product.Id == id))
+            .SingleOrDefaultAsync(ct) is { } product
             ? Ok(product) : NotFound();
 
     [HttpPost]
@@ -36,11 +37,11 @@ public sealed partial class ProductsController(AppDbContext db) : ControllerBase
     public Task<ActionResult<ProductResponse>> Put(int id, ProductRequest input, CancellationToken ct) =>
         Save(id, input, ct);
 
-    private IQueryable<ProductResponse> Products()
+    private IQueryable<ProductResponse> ProjectProducts(IQueryable<Product> products)
     {
         var showPrice = !User.IsInRole(AppRoles.Warehouse);
         var showCost = User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.Accountant);
-        return db.Products.AsNoTracking().Select(product => new ProductResponse(
+        return products.Select(product => new ProductResponse(
             product.Id, product.Sku, product.Name, product.Stock, product.Reserved, product.Active,
             showPrice ? product.SalePrice : null, showCost ? product.AverageCost : null,
             showCost ? product.StockValue : null));

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { getCatalog, saveCatalogEntry } from '../api/catalog'
 import type { CatalogKind, Product, Supplier } from '../api/catalog'
 import type { Role } from '../types/User'
+import './catalog.css'
 
 const emptyForm = { name: '', sku: '', salePrice: '', email: '', phone: '', active: true }
 const euro = new Intl.NumberFormat('sq-XK', { style: 'currency', currency: 'EUR', maximumFractionDigits: 4 })
@@ -108,7 +109,7 @@ export default function Catalog({ kind, role }: { kind: CatalogKind; role: Role 
         </>}
       </div>
       {editing !== null && <label className="checkbox-field"><input type="checkbox" checked={form.active} onChange={event => setField('active', event.target.checked)} disabled={saving} />Aktiv</label>}
-      <div className="row-actions">
+      <div className="catalog-actions">
         <button disabled={saving || loading || Boolean(loadError)}>{saving ? 'Duke ruajtur…' : 'Ruaj'}</button>
         {editing !== null && <button type="button" className="secondary" onClick={resetForm} disabled={saving}>Anulo</button>}
       </div>
