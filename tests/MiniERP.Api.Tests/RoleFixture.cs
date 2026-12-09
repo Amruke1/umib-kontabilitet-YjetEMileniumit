@@ -67,11 +67,20 @@ public sealed class RoleFixture : IAsyncLifetime
         await using (var db = new NpgsqlConnection(Connection))
         {
             await db.OpenAsync();
-            await using var reset = new NpgsqlCommand("DROP SCHEMA IF EXISTS auth CASCADE; DROP TABLE IF EXISTS public.customers CASCADE;", db);
+            await using var reset = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS erp CASCADE; DROP SCHEMA IF EXISTS auth CASCADE; " +
+                "DROP TABLE IF EXISTS public.customers CASCADE;", db);
             await reset.ExecuteNonQueryAsync();
         }
         Factory = new RoleFactory(Connection, BootstrapToken);
         Admin = Factory.NewClient();
+        await using (var db = new NpgsqlConnection(Connection))
+        {
+            await db.OpenAsync();
+            var schema = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Database", "erp.sql"));
+            await using var applySchema = new NpgsqlCommand(schema, db);
+            await applySchema.ExecuteNonQueryAsync();
+        }
         using var setup = await Send(Admin, HttpMethod.Post, "/api/auth/setup", new
         {
             userName = "admin-tests", displayName = "Administrator test", password = Password, setupToken = BootstrapToken

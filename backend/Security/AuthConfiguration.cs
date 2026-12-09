@@ -69,6 +69,9 @@ public static class AuthConfiguration
                 policy.RequireRole(AppRoles.Administrator, AppRoles.Salesperson, AppRoles.Accountant));
             options.AddPolicy(AccessPolicies.CustomerWrite, policy =>
                 policy.RequireRole(AppRoles.Administrator, AppRoles.Salesperson));
+            options.AddPolicy(AccessPolicies.ProductRead, policy => policy.RequireRole(AppRoles.All));
+            options.AddPolicy(AccessPolicies.SupplierRead, policy =>
+                policy.RequireRole(AppRoles.Administrator, AppRoles.Accountant));
         });
         services.AddRateLimiter(options =>
         {

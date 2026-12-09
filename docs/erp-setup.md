@@ -1,0 +1,41 @@
+# Konfigurimi i moduleve ERP
+
+## Databaza
+
+Përgatit lidhjen PostgreSQL dhe tabelën `public.customers` sipas [konfigurimit të databazës](database-setup.md). Udhëzimet për llogaritë, rolet dhe administratorin fillestar janë te [Hyrja dhe rolet](roles-and-login.md). Katalogu përdor përdoruesit ekzistues të `auth.users`.
+
+Ekzekuto `Database/erp.sql` një herë në databazën e synuar pasi të krijohet `public.customers`. Në pgAdmin përdor **Query Tool** dhe ekzekuto të gjithë skedarin së bashku. Me `psql`, lidhja mund të konfigurohet në ambientin lokal:
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -f Database/erp.sql
+```
+
+Skripti hap një transaksion dhe shton skemën `erp` me 9 tabela, 14 llogari kontabël shembull, indekse dhe kufizime. Nëse skema ekziston, kontrollo versionin dhe strukturën para çdo korrigjimi. Për ndryshimet e ardhshme përdor migrime shtesë që ruajnë regjistrimet.
+
+Në prodhim përgatit backup ose pikë rikthimi, provo skriptin në databazë prove dhe aplikoje para deploy-it të API-së. `/health/ready` verifikon qasjen te klientët, përdoruesit, produktet dhe furnitorët. Faqja dhe API-ja në Render përdorin të njëjtin host HTTPS.
+
+## Produktet dhe furnitorët
+
+| Roli | Produktet | Furnitorët |
+| --- | --- | --- |
+| Administratori | Shikon dhe menaxhon | Shikon dhe menaxhon |
+| Shitësi | Shikon katalogun, sasitë dhe çmimin e shitjes | Pa qasje |
+| Magazinieri | Shikon katalogun dhe sasitë | Pa qasje |
+| Kontabilisti | Shikon edhe koston dhe vlerën e stokut | Shikon kontaktet |
+
+Administratori shton, ndryshon, çaktivizon dhe riaktivizon regjistrimet. Çaktivizimi i mban të dhënat për historikun. SKU-ja është unike dhe ruhet me shkronja të mëdha. Çmimi i shitjes është pozitiv dhe pranon deri në katër shifra dhjetore. Produktet e reja nisin me zero stok. Lëvizjet e stokut do të regjistrohen në fazën e blerjeve dhe shitjeve.
+
+## Testimi
+
+```powershell
+dotnet test MiniERP.sln
+cd frontend
+npm run build
+npm run lint
+```
+
+Testet e integrimit ekzekutohen në GitHub me PostgreSQL të përkohshëm. Për testim lokal vendos `MINIERP_TEST_DATABASE_CONNECTION` për databazën e dedikuar `mini_erp_tests` në `localhost` ose `127.0.0.1`. Testet pastrojnë tabelat e aplikacionit në atë databazë. Ato mbulojnë skemën, hyrjen, rolet, katalogun dhe kufizimet për ditarin e periudhat.
+
+Për provë në faqe, hyr si administrator. Te **Produktet** provo krijimin me SKU unik dhe të njëjtën SKU për herë të dytë. Te **Furnitorët** provo një email të pavlefshëm dhe një të vlefshëm. Pas ruajtjes, rifresko faqen dhe kontrollo regjistrimet. Me rolin Magazinier, kontrollo që tabela e produkteve tregon vetëm të dhënat e katalogut dhe sasitë.
+
+Për backup të plotë në zhvillim, përdor pgAdmin **Backup** me formatin **Custom** dhe provo **Restore** në një databazë tjetër. Backup-i përmban të dhëna biznesi dhe hash-e fjalëkalimesh. Ruaje privatisht.

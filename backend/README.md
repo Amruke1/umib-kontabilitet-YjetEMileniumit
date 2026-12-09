@@ -12,6 +12,7 @@ Controllers, EF Core dhe Npgsql.
 Para nisjes, përgatit databazën lokale `mini_erp`, tabelën `public.customers`
 dhe connection string-un sipas [udhëzimit të databazës](../docs/database-setup.md).
 Fjalëkalimi ruhet në .NET User Secrets ose në variabla të ambientit, jashtë Git-it.
+Për katalogun ekzekuto skriptin sipas [konfigurimit ERP](../docs/erp-setup.md).
 
 Nga folderi kryesor i repository-t:
 
@@ -46,5 +47,5 @@ Nis frontend-in në portin 5173 (shih `frontend/README.md`). CORS lejon
 në `public.customers`. Regjistrimet mbeten edhe pas ristartimit të backend-it.
 
 `GET /health` kontrollon nëse API-ja është nisur. `GET /health/ready` kontrollon
-edhe nëse tabela `customers` mund të lexohet nga PostgreSQL; kthen 503 nëse
-lidhja ose tabela nuk është në dispozicion.
+leximin e klientëve, përdoruesve, produkteve dhe furnitorëve në PostgreSQL.
+Pa lidhje ose pa një nga këto tabela kthen HTTP 503.
