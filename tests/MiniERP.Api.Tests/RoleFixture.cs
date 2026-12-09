@@ -77,9 +77,12 @@ public sealed class RoleFixture : IAsyncLifetime
         await using (var db = new NpgsqlConnection(Connection))
         {
             await db.OpenAsync();
-            var schema = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Database", "erp.sql"));
-            await using var applySchema = new NpgsqlCommand(schema, db);
-            await applySchema.ExecuteNonQueryAsync();
+            foreach (var file in new[] { "erp.sql", "erp-stock-workflow.sql" })
+            {
+                var schema = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Database", file));
+                await using var applySchema = new NpgsqlCommand(schema, db);
+                await applySchema.ExecuteNonQueryAsync();
+            }
         }
         using var setup = await Send(Admin, HttpMethod.Post, "/api/auth/setup", new
         {

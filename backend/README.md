@@ -47,5 +47,5 @@ Nis frontend-in në portin 5173 (shih `frontend/README.md`). CORS lejon
 në `public.customers`. Regjistrimet mbeten edhe pas ristartimit të backend-it.
 
 `GET /health` kontrollon nëse API-ja është nisur. `GET /health/ready` kontrollon
-leximin e klientëve, përdoruesve, produkteve dhe furnitorëve në PostgreSQL.
-Pa lidhje ose pa një nga këto tabela kthen HTTP 503.
+leximin e klientëve, përdoruesve, katalogut dhe dokumenteve në PostgreSQL.
+Pa lidhje ose pa strukturën e kërkuar kthen HTTP 503.

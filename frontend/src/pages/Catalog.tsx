@@ -127,7 +127,7 @@ export default function Catalog({ kind, role }: { kind: CatalogKind; role: Role 
             <thead><tr>
               <th scope="col">Emri</th>
               {isProducts ? <>
-                <th scope="col">SKU</th><th scope="col">Stoku</th><th scope="col">Rezervuar</th>
+                <th scope="col">SKU</th><th scope="col">Stoku</th><th scope="col">Rezervuar</th><th scope="col">I disponueshëm</th>
                 {showPrice && <th scope="col">Çmimi i shitjes</th>}
                 {showCost && <><th scope="col">Kosto mesatare</th><th scope="col">Vlera e stokut</th></>}
               </> : <><th scope="col">Email</th><th scope="col">Telefoni</th></>}
@@ -136,7 +136,7 @@ export default function Catalog({ kind, role }: { kind: CatalogKind; role: Role 
             <tbody>{visible.map(entry => <tr key={entry.id}>
               <th scope="row">{entry.name}</th>
               {'sku' in entry ? <>
-                <td>{entry.sku}</td><td>{quantity.format(entry.stock)}</td><td>{quantity.format(entry.reserved)}</td>
+                <td>{entry.sku}</td><td>{quantity.format(entry.stock)}</td><td>{quantity.format(entry.reserved)}</td><td>{quantity.format(entry.stock - entry.reserved)}</td>
                 {showPrice && <td>{money(entry.salePrice)}</td>}
                 {showCost && <><td>{money(entry.averageCost)}</td><td>{money(entry.stockValue)}</td></>}
               </> : <><td>{entry.email ?? '—'}</td><td>{entry.phone ?? '—'}</td></>}

@@ -1,0 +1,45 @@
+.inventory-form fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.inventory-form .inventory-line {
+  margin-top: 16px;
+  border: 1px solid #dfe8df;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.inventory-line legend {
+  color: #5d7365;
+  font-size: 12px;
+  padding: 0 6px;
+}
+
+.inventory-fields, .inventory-line-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.inventory-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+.inventory-line-fields { grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 1fr)) auto; align-items: end; }
+.inventory-line-fields .text-button { min-height: 40px; }
+.inventory-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.inventory-actions .secondary, .inventory-more { margin-left: 0; }
+.inventory-more { margin-top: 16px; }
+.inventory-list { display: grid; gap: 12px; }
+.inventory-document { padding: 18px; }
+.inventory-document header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.inventory-document header h2 { font-size: 16px; overflow-wrap: anywhere; }
+.inventory-document header p { font-size: 12px; margin-top: 5px; }
+.inventory-document details { margin-top: 12px; font-size: 12px; }
+.inventory-document summary { cursor: pointer; }
+.inventory-document ul { padding-inline-start: 20px; color: #526b5e; }
+.inventory-document li { margin: 6px 0; }
+
+@media (max-width: 620px) {
+  .inventory-line-fields { grid-template-columns: minmax(0, 1fr); }
+  .inventory-line-fields .text-button { justify-self: start; }
+}

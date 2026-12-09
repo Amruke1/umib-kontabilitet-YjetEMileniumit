@@ -8,6 +8,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<InventoryDocument> Documents => Set<InventoryDocument>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<AccountingPeriod> Periods => Set<AccountingPeriod>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,5 +59,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         supplier.Property(value => value.Name).HasMaxLength(150);
         supplier.Property(value => value.Email).HasMaxLength(254);
         supplier.Property(value => value.Phone).HasMaxLength(30);
+
+        var document = modelBuilder.Entity<InventoryDocument>();
+        document.ToTable("documents", "erp");
+        document.Property(value => value.Net).HasPrecision(18, 4);
+        document.Property(value => value.Vat).HasPrecision(18, 4);
+        document.Property(value => value.Total).HasPrecision(18, 4);
+
+        var movement = modelBuilder.Entity<StockMovement>();
+        movement.ToTable("stock_movements", "erp");
+        movement.Property(value => value.Quantity).HasPrecision(18, 4);
+        movement.Property(value => value.UnitCost).HasPrecision(18, 4);
+        movement.Property(value => value.Value).HasPrecision(18, 4);
+
+        modelBuilder.Entity<AccountingPeriod>().ToTable("periods", "erp");
     }
 }

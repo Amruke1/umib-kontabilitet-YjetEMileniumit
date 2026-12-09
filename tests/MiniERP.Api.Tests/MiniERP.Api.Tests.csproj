@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="../../Database/erp.sql" Link="Database/erp.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Database/erp-stock-workflow.sql" Link="Database/erp-stock-workflow.sql" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

@@ -12,7 +12,9 @@ psql -X -v ON_ERROR_STOP=1 -f Database/erp.sql
 
 Skripti hap një transaksion dhe shton skemën `erp` me 9 tabela, 14 llogari kontabël shembull, indekse dhe kufizime. Nëse skema ekziston, kontrollo versionin dhe strukturën para çdo korrigjimi. Për ndryshimet e ardhshme përdor migrime shtesë që ruajnë regjistrimet.
 
-Në prodhim përgatit backup ose pikë rikthimi, provo skriptin në databazë prove dhe aplikoje para deploy-it të API-së. `/health/ready` verifikon qasjen te klientët, përdoruesit, produktet dhe furnitorët. Faqja dhe API-ja në Render përdorin të njëjtin host HTTPS.
+Për blerjet dhe porositë, ekzekuto një herë `Database/erp-stock-workflow.sql` pas `erp.sql`. Ky migrim shton identifikuesin e kërkesës dhe indeksin unik te `erp.documents`. Udhëzimet e përdorimit janë te [Blerjet, porositë dhe stoku](inventory-workflow.md).
+
+Në prodhim përgatit backup ose pikë rikthimi, provo skriptet në databazë prove dhe aplikoji para deploy-it të API-së. `/health/ready` verifikon qasjen te klientët, përdoruesit, katalogu dhe struktura e dokumenteve. Faqja dhe API-ja në Render përdorin të njëjtin host HTTPS.
 
 ## Produktet dhe furnitorët
 
@@ -23,7 +25,7 @@ Në prodhim përgatit backup ose pikë rikthimi, provo skriptin në databazë pr
 | Magazinieri | Shikon katalogun dhe sasitë | Pa qasje |
 | Kontabilisti | Shikon edhe koston dhe vlerën e stokut | Shikon kontaktet |
 
-Administratori shton, ndryshon, çaktivizon dhe riaktivizon regjistrimet. Çaktivizimi i mban të dhënat për historikun. SKU-ja është unike dhe ruhet me shkronja të mëdha. Çmimi i shitjes është pozitiv dhe pranon deri në katër shifra dhjetore. Produktet e reja nisin me zero stok. Lëvizjet e stokut do të regjistrohen në fazën e blerjeve dhe shitjeve.
+Administratori shton, ndryshon, çaktivizon dhe riaktivizon regjistrimet. Çaktivizimi i mban të dhënat për historikun. SKU-ja është unike dhe ruhet me shkronja të mëdha. Çmimi i shitjes është pozitiv dhe pranon deri në katër shifra dhjetore. Produktet e reja nisin me zero stok. Blerjet dhe shitjet e postuara krijojnë lëvizjet që shfaqen te Magazina.
 
 ## Testimi
 
