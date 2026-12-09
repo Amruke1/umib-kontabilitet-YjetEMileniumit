@@ -5,17 +5,23 @@ import { demoCustomers } from './demo'
 import type { Customer } from './types/Customer'
 import Users from './pages/Users'
 import Password from './pages/Password'
+import Catalog from './pages/Catalog'
 import { logout } from './api/auth'
 import { canReadCustomers, canWriteCustomers, roleLabels } from './types/User'
 import type { UserAccount } from './types/User'
 
 const startInDemo = new URLSearchParams(window.location.search).get('demo') === '1'
+const pageTitles = {
+  overview: 'Përmbledhja', customers: 'Klientët', products: 'Produktet', suppliers: 'Furnitorët',
+  users: 'Përdoruesit', password: 'Fjalëkalimi',
+}
 
 export default function Workspace({ user, onSignedOut }: { user: UserAccount | null; onSignedOut?: () => void }) {
-  const [page, setPage] = useState<'overview' | 'customers' | 'users' | 'password'>('overview')
+  const [page, setPage] = useState<keyof typeof pageTitles>('overview')
   const [demo, setDemo] = useState(startInDemo)
   const canView = demo || (user !== null && canReadCustomers(user))
   const canManage = demo || (user !== null && canWriteCustomers(user))
+  const canViewSuppliers = user?.role === 'Administrator' || user?.role === 'Accountant'
   const [signingOut, setSigningOut] = useState(false)
   const [accountError, setAccountError] = useState('')
   const [customers, setCustomers] = useState<Customer[]>(() => startInDemo ? demoCustomers.map(c => ({ ...c })) : [])
@@ -44,7 +50,7 @@ export default function Workspace({ user, onSignedOut }: { user: UserAccount | n
     catch (reason) { setAccountError(reason instanceof Error ? reason.message : 'Dalja dështoi.') }
     finally { setSigningOut(false) }
   }
-  const pageTitle = { overview: 'Përmbledhja', customers: 'Klientët', users: 'Përdoruesit', password: 'Fjalëkalimi' }[page]
+  const pageTitle = pageTitles[page]
   const available = status === 'connected'
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Kalo te përmbajtja</a>
@@ -54,10 +60,12 @@ export default function Workspace({ user, onSignedOut }: { user: UserAccount | n
       <nav aria-label="Navigimi kryesor">
         <button className={`nav-item ${page === 'overview' ? 'active' : ''}`} onClick={() => setPage('overview')} aria-current={page === 'overview' ? 'page' : undefined}><span aria-hidden="true">◫</span> Përmbledhja</button>
         {canView && <button className={`nav-item ${page === 'customers' ? 'active' : ''}`} onClick={() => setPage('customers')} aria-current={page === 'customers' ? 'page' : undefined}><span aria-hidden="true">♧</span> Klientët <span className="nav-number">{available ? customers.length : '—'}</span></button>}
+        {!demo && user && <button className={`nav-item ${page === 'products' ? 'active' : ''}`} onClick={() => setPage('products')} aria-current={page === 'products' ? 'page' : undefined}><span aria-hidden="true">◇</span> Produktet</button>}
+        {!demo && canViewSuppliers && <button className={`nav-item ${page === 'suppliers' ? 'active' : ''}`} onClick={() => setPage('suppliers')} aria-current={page === 'suppliers' ? 'page' : undefined}><span aria-hidden="true">▣</span> Furnitorët</button>}
         {!demo && user?.role === 'Administrator' && <button className={`nav-item ${page === 'users' ? 'active' : ''}`} onClick={() => setPage('users')} aria-current={page === 'users' ? 'page' : undefined}><span aria-hidden="true">◉</span> Përdoruesit</button>}
       </nav>
       <p className="nav-label">NË PLANIFIKIM</p>
-      <div className="planned-nav"><span>◇ &nbsp; Produktet</span><span>▤ &nbsp; Porositë</span><span>▦ &nbsp; Magazina</span><span>◷ &nbsp; Financat</span></div>
+      <div className="planned-nav"><span>▤ &nbsp; Porositë</span><span>▦ &nbsp; Magazina</span><span>◷ &nbsp; Financat</span></div>
       <div className="sidebar-note"><span className="small-spark">✦</span><strong>Një sistem. Katër role.</strong><p>Shitjet, magazina dhe financat në një hapësirë të përbashkët.</p></div>
       <div className="team-label"><span className="avatar">{user?.displayName.split(/\s+/).map(part => part[0]).slice(0, 2).join('') ?? 'YM'}</span><div>{user?.displayName ?? 'Demonstrim'}<small>{user ? roleLabels[user.role] : 'Vetëm të dhëna fiktive'}</small></div></div>
     </aside>
@@ -66,9 +74,9 @@ export default function Workspace({ user, onSignedOut }: { user: UserAccount | n
       <div className="mode-bar"><p>{demo ? 'Të dhëna ilustruese. Ndryshimet vlejnë vetëm gjatë demonstrimit.' : 'Modaliteti real · Të dhënat lexohen nga API-ja.'}</p><button className="text-button" onClick={toggleMode}>{demo ? 'Kalo te të dhënat reale' : 'Hap demonstrimin'} ↗</button></div>
       <main id="workspace" tabIndex={-1}>
         {accountError && <p className="message error" role="alert">{accountError}</p>}
-        {page === 'customers' && canView ? <Customers key={String(demo)} customers={customers} setCustomers={setCustomers} demo={demo} loading={status === 'loading'} connected={available} retry={retry} canManage={canManage} /> : page === 'users' && user?.role === 'Administrator' && !demo ? <Users currentUser={user} /> : page === 'password' && !demo ? <Password /> : <>
+        {!demo && user && (page === 'products' || (page === 'suppliers' && canViewSuppliers)) ? <Catalog key={page} kind={page} role={user.role} /> : page === 'customers' && canView ? <Customers key={String(demo)} customers={customers} setCustomers={setCustomers} demo={demo} loading={status === 'loading'} connected={available} retry={retry} canManage={canManage} /> : page === 'users' && user?.role === 'Administrator' && !demo ? <Users currentUser={user} /> : page === 'password' && !demo ? <Password /> : <>
           <div className="page-heading"><div><p className="eyebrow">BIZNESI JUAJ, MË I ORGANIZUAR</p><h1>Gjithçka fillon këtu<span className="accent">.</span></h1><p>Një pamje e qartë e klientëve dhe proceseve të biznesit.</p></div>{canView && <button onClick={() => setPage('customers')}>{canManage ? 'Menaxho klientët ↗' : 'Shiko klientët ↗'}</button>}</div>
-          {!canView && <section className="customer-form"><h2>Hapësira e magazinierit</h2><p>Këtu do të punoni me stokun, pranimet dhe dorëzimet. Moduli i magazinës është në përgatitje.</p></section>}
+          {!canView && <section className="customer-form"><h2>Hapësira e magazinierit</h2><p>Te Produktet mund të shikoni stokun dhe sasitë e rezervuara.</p><button type="button" onClick={() => setPage('products')}>Shiko produktet</button></section>}
           {status === 'offline' && <div className="message error" role="alert">Nuk mund të lidhemi me API-në. Nisni backend-in ose hapni demonstrimin. <button className="text-button" onClick={retry}>Provo përsëri</button></div>}
           {canView && <section className="stats-grid" aria-label="Përmbledhja e klientëve">{[['Klientë gjithsej', customers.length, 'Regjistri i kontakteve', '♧'], ['Me adresë email', customers.filter(c => c.email).length, 'Kontakt për komunikim', '↗'], ['Me numër telefoni', customers.filter(c => c.phone).length, 'Kontakt i drejtpërdrejtë', '⌁']].map(([label, value, note, icon]) => <article className="stat-card" key={label}><div><span>{label}</span><span className="stat-icon" aria-hidden="true">{icon}</span></div><strong>{available ? String(value).padStart(2, '0') : '—'}</strong><p>{note}</p></article>)}</section>}
           <div className={`overview-grid ${!canView ? 'single-column' : ''}`}>{canView && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">MARRËDHËNIET ME KLIENTËT</p><h2>Regjistri i klientëve</h2></div><button className="text-button" onClick={() => setPage('customers')}>Shiko të gjithë ↗</button></div>

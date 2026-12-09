@@ -1,4 +1,4 @@
-name: Build and role permissions
+name: Build and PostgreSQL integration tests
 
 on:
   pull_request:

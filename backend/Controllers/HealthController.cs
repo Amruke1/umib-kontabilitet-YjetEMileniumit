@@ -23,6 +23,9 @@ public class HealthController(AppDbContext db, AuthDbContext auth, ILogger<Healt
                 .Take(1).ToArrayAsync(cancellationToken);
             await auth.Users.AsNoTracking().OrderBy(user => user.Id).Select(user => user.Id)
                 .Take(1).ToArrayAsync(cancellationToken);
+            await db.Products.AsNoTracking().Select(product => product.Id).Take(1)
+                .Concat(db.Suppliers.AsNoTracking().Select(supplier => supplier.Id).Take(1))
+                .ToArrayAsync(cancellationToken);
             return Ok(new { status = "ready" });
         }
         catch (Exception exception) when (exception is NpgsqlException or TimeoutException)

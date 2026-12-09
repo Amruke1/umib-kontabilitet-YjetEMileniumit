@@ -78,8 +78,8 @@ Nuk përdor kredencialet e databazës së ekipit. Testet kontrollojnë katër ro
 ndryshimin e fjalëkalimit dhe sesionin në një instancë të re të aplikacionit.
 
 Lokalisht përdor vetëm një databazë të veçantë `mini_erp_tests` dhe vendos
-`MINIERP_TEST_DATABASE_CONNECTION` jashtë Git-it. Testet e pastrojnë skemën `auth`
-dhe tabelën e klientëve në këtë databazë. Refuzojnë host-e ose emra të tjerë.
+`MINIERP_TEST_DATABASE_CONNECTION` jashtë Git-it. Testet pastrojnë skemat `auth` dhe
+`erp`, si edhe tabelën e klientëve në këtë databazë. Refuzojnë host-e ose emra të tjerë.
 Pa variablën, testet e integrimit shënohen skipped.
 
 ```powershell

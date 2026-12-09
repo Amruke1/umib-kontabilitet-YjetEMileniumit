@@ -13,6 +13,8 @@ public static class AccessPolicies
 {
     public const string CustomerRead = "CustomerRead";
     public const string CustomerWrite = "CustomerWrite";
+    public const string ProductRead = "ProductRead";
+    public const string SupplierRead = "SupplierRead";
     public const string Administration = "Administration";
 }
 
