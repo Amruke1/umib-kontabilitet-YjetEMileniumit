@@ -110,3 +110,5 @@ Te Profili im, përdoruesi ndryshon emrin e plotë dhe fjalëkalimin. Emri i pë
 PUT /api/auth/profile përditëson vetëm emrin e përdoruesit të autentikuar dhe kërkon CSRF; roli dhe statusi nuk ndryshohen këtu.
 
 Demonstrimi publik është hequr. Çdo hyrje në hapësirën e punës kërkon sesion të vlefshëm, edhe me `?demo=1`. Llogaria ekzistuese e testimit nuk ndryshohet ose fshihet nga ky përditësim.
+
+Regjistrimi vetjak për testuesit kontrollohet nga `Auth__AllowTesterRegistration`. Kur është true, shfaqet Krijo llogari dhe API-ja krijon vetëm Shitës. Vlera e parazgjedhur në kod është false. Blueprint-i i instalimit të testimit e aktivizon shprehimisht; klientët realë duhet ta mbajnë false.

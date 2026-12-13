@@ -15,7 +15,7 @@ Një instalim i Mini ERP i përket vetëm një biznesi. Për çdo klient të ri 
 ## Hapat e klientit
 
 1. Hap adresën e instalimit. Pa përdorues ekzistues, shfaqet krijimi i administratorit të parë me kodin privat.
-2. Krijon llogarinë dhe hyn automatikisht. Regjistrimi publik i stafit nuk ofrohet.
+2. Krijon llogarinë dhe hyn automatikisht. Në instalimet e klientëve, regjistrimi publik çaktivizohet me `Auth__AllowTesterRegistration=false`; administratori krijon stafin.
 3. Plotëson **Biznesi**: emri, numri i regjistrimit sipas nevojës, email, telefoni dhe adresa. Valuta është EUR.
 4. Hap **Shto staf**. Secili anëtar merr llogari individuale dhe një rol: Administrator, Shitës, Magazinier ose Kontabilist.
 5. Shton furnitorët, produktet dhe klientët. Produktet fillojnë me stok zero; blerjet e postuara krijojnë stokun.
@@ -30,3 +30,7 @@ Instalimi i klientit fillon pa të dhëna provuese. Mos përdorni instalimin e t
 ## Kufijtë që mbeten
 
 Ky ndryshim shton konfigurimin fillestar dhe heq demonstrimin publik. Nuk shton abonime, pagesa për shërbimin, regjistrim automatik të kompanive, rikuperim fjalëkalimi me email ose ndarje të shumë bizneseve në një instalim. Faturimi fiskal, deklarimet tatimore dhe pagesat kontabël duhen trajtuar sipas fushëveprimit të moduleve; mos i premtoni si të përfunduara.
+
+## Regjistrimi i testuesve
+
+Vetëm instalimi i përbashkët i testimit përdor `Auth__AllowTesterRegistration=true`. Testuesit zgjedhin Krijo llogari, regjistrojnë username dhe fjalëkalimin e tyre dhe hyjnë automatikisht si Shitës. Të gjitha këto llogari punojnë me të dhënat e këtij instalimi të testimit. Asnjë rol nuk merret nga formulari. Regjistrimi nuk lejohet para krijimit të administratorit të parë. Për klientët realë, vendoseni këtë vlerë false dhe përdorni instalime të veçanta.

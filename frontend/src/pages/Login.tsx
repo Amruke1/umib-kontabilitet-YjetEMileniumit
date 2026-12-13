@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { getSetupStatus, login, setupAdministrator } from '../api/auth'
+import { getSetupStatus, login, register, setupAdministrator } from '../api/auth'
 import type { UserAccount } from '../types/User'
 
 export default function Login({ onAuthenticated }: { onAuthenticated: (user: UserAccount) => void }) {
@@ -10,7 +10,8 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
   const [displayName, setDisplayName] = useState('')
   const [setupToken, setSetupToken] = useState('')
   const [setup, setSetup] = useState(false)
-  const [setupStatus, setSetupStatus] = useState<{ required: boolean; available: boolean } | null>(null)
+  const [signup, setSignup] = useState(false)
+  const [setupStatus, setSetupStatus] = useState<{ required: boolean; available: boolean; registrationAvailable: boolean } | null>(null)
   const [checking, setChecking] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const [connectionError, setConnectionError] = useState('')
@@ -24,6 +25,7 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
       if (active) {
         setSetupStatus(status)
         setSetup(status.required && status.available)
+        setSignup(false)
         setConnectionError('')
       }
     }).catch(reason => {
@@ -33,14 +35,14 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
   }, [attempt])
 
   function switchMode() {
-    setSetup(value => !value)
+    setSetup(value => !value); setSignup(false)
     setError(''); setPassword(''); setConfirmation(''); setSetupToken(''); setShowPassword(false)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving || checking || connectionError) return
-    if (setup && password !== confirmation) {
+    if ((setup || signup) && password !== confirmation) {
       setError('Fjalëkalimet nuk përputhen.')
       return
     }
@@ -48,6 +50,7 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
     try {
       const user = setup
         ? await setupAdministrator({ userName: userName.trim(), displayName: displayName.trim(), password, setupToken })
+        : signup ? await register({ userName: userName.trim(), displayName: displayName.trim(), password })
         : await login(userName.trim(), password)
       setPassword(''); setConfirmation(''); setSetupToken('')
       onAuthenticated(user)
@@ -62,29 +65,30 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
       <div><h2>Blerjet, shitjet dhe stoku.</h2><p>Hyni për të hapur modulet e rolit tuaj.</p></div>
     </aside>
     <section className="auth-card" aria-labelledby="login-heading">
-      <h1 id="login-heading">{setup ? 'Krijo administratorin' : 'Hyr në Mini ERP'}</h1>
-      <p>{setup ? 'Konfiguroni llogarinë e parë. Më pas mund të krijoni llogaritë e stafit.' : 'Përdorni llogarinë që ju ka krijuar administratori.'}</p>
+      <h1 id="login-heading">{setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyr në Mini ERP'}</h1>
+      <p>{setup ? 'Konfiguroni llogarinë e parë. Më pas mund të krijoni llogaritë e stafit.' : signup ? 'Regjistrohuni për testim. Llogaria juaj do të ketë rolin Shitës.' : setupStatus?.registrationAvailable ? 'Hyni në llogarinë tuaj ose krijoni një të re për testim.' : 'Përdorni llogarinë që ju ka krijuar administratori.'}</p>
       {checking && <p role="status">Duke kontrolluar lidhjen dhe konfigurimin…</p>}
       {connectionError && <div className="message error" role="alert"><p>{connectionError}</p><button type="button" className="text-button" disabled={checking} onClick={() => { setChecking(true); setAttempt(value => value + 1) }}>Provo përsëri</button></div>}
       <form onSubmit={submit} className="auth-form">
-        {setup && <label>Emri i plotë<input name="displayName" required pattern=".*\S.*" maxLength={100} value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="name" disabled={saving} /></label>}
-        <label>Emri i përdoruesit<input name="username" required pattern=".*\S.*" minLength={setup ? 3 : undefined} maxLength={100} value={userName} onChange={event => setUserName(event.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} disabled={saving} /></label>
+        {(setup || signup) && <label>Emri i plotë<input name="displayName" required pattern=".*\S.*" maxLength={100} value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="name" disabled={saving} /></label>}
+        <label>Emri i përdoruesit<input name="username" required pattern=".*\S.*" minLength={setup || signup ? 3 : undefined} maxLength={100} value={userName} onChange={event => setUserName(event.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} disabled={saving} /></label>
         <div className="password-field">
-          <label>Fjalëkalimi<input name="password" required type={showPassword ? 'text' : 'password'} minLength={setup ? 12 : undefined} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} autoComplete={setup ? 'new-password' : 'current-password'} disabled={saving} /></label>
+          <label>Fjalëkalimi<input name="password" required type={showPassword ? 'text' : 'password'} minLength={setup || signup ? 12 : undefined} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} autoComplete={setup || signup ? 'new-password' : 'current-password'} disabled={saving} /></label>
           <button type="button" className="secondary" disabled={saving} aria-label={showPassword ? 'Fshih fjalëkalimin' : 'Shfaq fjalëkalimin'} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Fshih' : 'Shfaq'}</button>
         </div>
-        {setup && <>
+        {(setup || signup) && <>
           <small>Të paktën 12 karaktere. Mund të përdorni një frazë.</small>
           <label>Konfirmo fjalëkalimin<input name="confirmPassword" required type={showPassword ? 'text' : 'password'} maxLength={128} value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="new-password" disabled={saving} /></label>
-          <label>Kodi privat i konfigurimit<input name="setupToken" required type="password" maxLength={256} value={setupToken} onChange={event => setSetupToken(event.target.value)} autoComplete="off" disabled={saving} /></label>
+          {setup && <label>Kodi privat i konfigurimit<input name="setupToken" required type="password" maxLength={256} value={setupToken} onChange={event => setSetupToken(event.target.value)} autoComplete="off" disabled={saving} /></label>}
         </>}
         {error && <p className="message error" role="alert">{error}</p>}
-        <button disabled={saving || checking || !!connectionError || (!setup && !!setupStatus?.required)}>{saving ? 'Ju lutem prisni…' : setup ? 'Krijo administratorin' : 'Hyr'}</button>
+        <button disabled={saving || checking || !!connectionError || (!setup && !!setupStatus?.required)}>{saving ? 'Ju lutem prisni…' : setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyr'}</button>
       </form>
       {setupStatus?.required && (setupStatus.available
         ? <button className="text-button auth-link" disabled={saving} onClick={switchMode}>{setup ? 'Kthehu te hyrja' : 'Konfiguro administratorin e parë'}</button>
         : <p className="auth-note">Llogaria e parë ende nuk është konfiguruar. Përgjegjësi i projektit duhet të aktivizojë konfigurimin.</p>)}
-      {!setupStatus?.required && <p className="auth-note">Nuk keni llogari? Kontaktoni administratorin për regjistrim.</p>}
+      {setupStatus?.registrationAvailable && <button type="button" className="text-button auth-link" disabled={saving || checking} onClick={() => { setSignup(value => !value); setSetup(false); setPassword(''); setConfirmation(''); setError(''); setShowPassword(false) }}>{signup ? 'Keni llogari? Hyni' : 'Nuk keni llogari? Krijo llogari'}</button>}
+      {!setupStatus?.required && !setupStatus?.registrationAvailable && <p className="auth-note">Nuk keni llogari? Kontaktoni administratorin për regjistrim.</p>}
     </section>
   </main>
 }

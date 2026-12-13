@@ -34,7 +34,8 @@ public sealed class AuthController(
     public async Task<IActionResult> SetupStatus() => Ok(new
     {
         required = !await db.Users.AnyAsync(),
-        available = setup.Value.BootstrapToken.Length >= 32
+        available = setup.Value.BootstrapToken.Length >= 32,
+        registrationAvailable = setup.Value.AllowTesterRegistration && await db.Users.AnyAsync()
     });
 
     [HttpPost("setup")]
@@ -63,6 +64,32 @@ public sealed class AuthController(
         }
         await signIn.SignInAsync(user, isPersistent: false);
         return Ok(await Summary(user));
+    }
+
+    [HttpPost("register")]
+    [AllowAnonymous]
+    [EnableRateLimiting("authentication")]
+    public async Task<IActionResult> Register(NewAccountRequest input)
+    {
+        if (!setup.Value.AllowTesterRegistration)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ProblemDetails { Detail = "Regjistrimi publik nuk është aktiv në këtë instalim." });
+        ApplicationUser user;
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+            if (!await db.Users.AnyAsync())
+                return Conflict(new ProblemDetails { Detail = "Administratori duhet ta konfigurojë instalimin para regjistrimit." });
+            user = new ApplicationUser { UserName = input.UserName.Trim(), DisplayName = input.DisplayName.Trim() };
+            var created = await users.CreateAsync(user, input.Password);
+            if (!created.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(created)));
+            // Self-registration is for this testing installation; privileges are never client-selected.
+            var assigned = await users.AddToRoleAsync(user, AppRoles.Salesperson);
+            if (!assigned.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(assigned)));
+            await transaction.CommitAsync();
+        }
+        await signIn.SignInAsync(user, isPersistent: false);
+        return StatusCode(StatusCodes.Status201Created, await Summary(user));
     }
 
     [HttpPost("login")]
