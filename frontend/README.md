@@ -53,3 +53,9 @@ Të dhënat ruhen në PostgreSQL dhe mbeten edhe pas ristartimit të backend-it.
 Rifreskimi i frontend-it e merr sërish listën nga backend-i aktiv.
 Për të kontrolluar gabimin e lidhjes, ndal backend-in dhe rifresko faqen.
 Ndal secilin server me Ctrl+C. `node_modules/`, `dist/` dhe `.env.local` nuk përfshihen në Git.
+
+## Local authentication connection
+
+Leave VITE_API_URL empty for local development. Vite forwards /api and /health to http://127.0.0.1:5080 so login and CSRF cookies use the frontend host. Restart Vite after changing configuration. The backend still requires its PostgreSQL connection and schema.
+
+When first-administrator setup is available, the login page opens that form automatically. Staff accounts are created by an administrator under Users; public signup is disabled.

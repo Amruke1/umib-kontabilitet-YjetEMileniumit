@@ -13,6 +13,36 @@ namespace MiniERP.Api.Tests;
 public sealed class RoleTests(RoleFixture fixture)
 {
     [IntegrationFact]
+    public async Task Profile_edits_persist_without_changing_permissions()
+    {
+        var account = await fixture.NewUser(AppRoles.Warehouse);
+        using var client = await fixture.Login(account.UserName);
+        using var missingCsrf = await Send(client, HttpMethod.Put, "/api/auth/profile",
+            new { displayName = "Must not be saved" }, withCsrf: false);
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+        using var changed = await Send(client, HttpMethod.Put, "/api/auth/profile", new
+        {
+            displayName = "  Updated staff name  ", role = AppRoles.Administrator, isActive = false
+        });
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var profile = (await changed.Content.ReadFromJsonAsync<UserSummary>())!;
+        Assert.Equal("Updated staff name", profile.DisplayName);
+        Assert.Equal(account.Id, profile.Id);
+        Assert.Equal(account.UserName, profile.UserName);
+        Assert.Equal(AppRoles.Warehouse, profile.Role);
+        Assert.True(profile.IsActive);
+        var session = await client.GetFromJsonAsync<UserSummary>("/api/auth/me");
+        Assert.Equal(profile, session);
+        using var fresh = await fixture.Login(account.UserName);
+        Assert.Equal(profile, await fresh.GetFromJsonAsync<UserSummary>("/api/auth/me"));
+        using var blank = await Send(client, HttpMethod.Put, "/api/auth/profile", new { displayName = "   " });
+        Assert.Equal(HttpStatusCode.BadRequest, blank.StatusCode);
+        using var anonymous = fixture.Factory.NewClient();
+        using var rejected = await Send(anonymous, HttpMethod.Put, "/api/auth/profile", new { displayName = "Anonymous" });
+        Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+    }
+
+    [IntegrationFact]
     public async Task Anonymous_users_cannot_read_or_modify_customers()
     {
         using var client = fixture.Factory.NewClient();

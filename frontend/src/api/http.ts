@@ -1,5 +1,4 @@
-export const apiUrl = (import.meta.env.VITE_API_URL?.trim()
-  || (import.meta.env.DEV ? `http://${window.location.hostname}:5080` : '')).replace(/\/$/, '')
+export const apiUrl = (import.meta.env.VITE_API_URL?.trim() || '').replace(/\/$/, '')
 
 export class ApiError extends Error {
   status: number
@@ -12,14 +11,14 @@ export class ApiError extends Error {
 
 async function send(path: string, init: RequestInit): Promise<Response> {
   try {
-    return await fetch(`${apiUrl}${path}`, { ...init, credentials: 'include', cache: 'no-store' })
+    return await fetch(`${apiUrl}${path}`, { ...init, credentials: 'include', cache: 'no-store', signal: init.signal ?? AbortSignal.timeout(20000) })
   } catch {
-    throw new ApiError(0, 'API-ja nuk është e qasshme. Provoni përsëri pas pak.')
+    throw new ApiError(0, 'Nuk mund të lidhemi me shërbimin. Kontrolloni lidhjen dhe provoni përsëri.')
   }
 }
 
 async function reject(response: Response, path: string): Promise<never> {
-  if (response.status === 401 && !path.startsWith('/api/auth/')) {
+  if (response.status === 401 && !['/api/auth/login', '/api/auth/setup'].includes(path)) {
     window.dispatchEvent(new Event('mini-erp-session-expired'))
   }
   const problem = await response.json().catch(() => null)
@@ -27,6 +26,8 @@ async function reject(response: Response, path: string): Promise<never> {
   const fallback = response.status === 401 ? 'Hyni në llogari për të vazhduar.'
     : response.status === 403 ? 'Nuk keni leje për këtë veprim.'
     : response.status === 404 ? 'Regjistrimi nuk ekziston më. Rifreskoni listën.'
+    : response.status === 429 ? 'Shumë tentativa. Provoni përsëri pas një minute.'
+    : response.status >= 500 ? 'Shërbimi nuk është i disponueshëm. Provoni përsëri pas pak.'
     : 'Kërkesa dështoi. Rifreskoni faqen dhe provoni përsëri.'
   throw new ApiError(response.status, errors ? Object.values(errors).flat().join(' ') : problem?.detail ?? fallback)
 }

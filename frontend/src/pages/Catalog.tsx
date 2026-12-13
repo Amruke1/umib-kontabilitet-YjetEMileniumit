@@ -140,7 +140,7 @@ export default function Catalog({ kind, role }: { kind: CatalogKind; role: Role 
                 {showPrice && <td>{money(entry.salePrice)}</td>}
                 {showCost && <><td>{money(entry.averageCost)}</td><td>{money(entry.stockValue)}</td></>}
               </> : <><td>{entry.email ?? '—'}</td><td>{entry.phone ?? '—'}</td></>}
-              <td>{entry.active ? 'Aktiv' : 'Joaktiv'}</td>
+              <td><span className="count catalog-status" data-active={entry.active}>{entry.active ? 'Aktiv' : 'Joaktiv'}</span></td>
               {canEdit && <td className="row-actions"><button disabled={saving} onClick={() => edit(entry)} aria-label={`Ndrysho ${entry.name}`}>Ndrysho</button></td>}
             </tr>)}</tbody>
           </table>

@@ -87,6 +87,22 @@ public sealed class AuthController(
         return user is { IsActive: true } ? Ok(await Summary(user)) : Unauthorized();
     }
 
+    [HttpPut("profile")]
+    [Authorize]
+    public async Task<IActionResult> Profile(UpdateProfileRequest input)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+        var user = await users.GetUserAsync(User);
+        if (user is not { IsActive: true }) return Unauthorized();
+        user.DisplayName = input.DisplayName.Trim();
+        var updated = await users.UpdateAsync(user);
+        if (!updated.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(updated)));
+        await transaction.CommitAsync();
+        await signIn.RefreshSignInAsync(user);
+        return Ok(await Summary(user));
+    }
+
     [HttpPost("logout")]
     [Authorize]
     public async Task<IActionResult> Logout()
@@ -118,6 +134,12 @@ public sealed class AuthController(
 }
 
 public sealed record UserSummary(int Id, string UserName, string DisplayName, string Role, bool IsActive);
+
+public sealed class UpdateProfileRequest
+{
+    [Required(ErrorMessage = "Shkruani emrin e plotë."), MaxLength(100)]
+    public string DisplayName { get; init; } = string.Empty;
+}
 
 public sealed class LoginRequest
 {

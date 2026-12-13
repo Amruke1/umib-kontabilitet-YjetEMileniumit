@@ -14,6 +14,7 @@ export default function Users({ currentUser }: { currentUser: UserAccount }) {
   const [userName, setUserName] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [role, setRole] = useState<Role>('Salesperson')
   const [isActive, setIsActive] = useState(true)
   const [refresh, setRefresh] = useState(0)
@@ -28,21 +29,25 @@ export default function Users({ currentUser }: { currentUser: UserAccount }) {
   }, [refresh])
 
   function reset() {
-    setEditing(null); setUserName(''); setDisplayName(''); setPassword(''); setRole('Salesperson'); setIsActive(true)
+    setEditing(null); setUserName(''); setDisplayName(''); setPassword(''); setConfirmPassword(''); setRole('Salesperson'); setIsActive(true)
   }
 
   function edit(user: UserAccount) {
     setEditing(user.id); setUserName(user.userName); setDisplayName(user.displayName)
-    setRole(user.role); setIsActive(user.isActive); setPassword(''); setSuccess(''); setError('')
+    setRole(user.role); setIsActive(user.isActive); setPassword(''); setConfirmPassword(''); setSuccess(''); setError('')
     formRef.current?.querySelector<HTMLInputElement>('input[name="displayName"]')?.focus()
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
+    if (editing === null && password !== confirmPassword) {
+      setError('Fjalëkalimet nuk përputhen.')
+      return
+    }
     setSaving(true); setError(''); setSuccess('')
     try {
-      const user = editing === null ? await createUser({ userName, displayName, password, role })
+      const user = editing === null ? await createUser({ userName: userName.trim(), displayName: displayName.trim(), password, role })
         : await updateUser(editing, { displayName, role, isActive })
       setUsers(current => editing === null ? [...current, user] : current.map(item => item.id === editing ? user : item))
       setSuccess(editing === null ? 'Përdoruesi u krijua me sukses.' : 'Lejet u ruajtën. Përdoruesi duhet të hyjë përsëri.')
@@ -61,6 +66,7 @@ export default function Users({ currentUser }: { currentUser: UserAccount }) {
         <label>Roli<select value={role} onChange={event => setRole(event.target.value as Role)} disabled={saving}>{Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {editing === null && <label>Fjalëkalimi fillestar<input required type="password" minLength={12} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} disabled={saving} autoComplete="new-password" /><small>Të paktën 12 karaktere.</small></label>}
       </div>
+      {editing === null && <label>Konfirmo fjalëkalimin<input required type="password" maxLength={128} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} disabled={saving} autoComplete="new-password" /></label>}
       {editing !== null && <label className="checkbox-field"><input type="checkbox" checked={isActive} onChange={event => setIsActive(event.target.checked)} disabled={saving} />Llogaria aktive</label>}
       <button disabled={saving}>{saving ? 'Duke ruajtur…' : editing === null ? 'Shto përdoruesin' : 'Ruaj lejet'}</button>
       {editing !== null && <button type="button" className="secondary" disabled={saving} onClick={reset}>Anulo</button>}

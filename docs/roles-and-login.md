@@ -101,3 +101,9 @@ Fjalëkalimi plotësohet në dritaren e PowerShell-it dhe nuk shkruhet në koman
 - https://learn.microsoft.com/aspnet/core/security/authorization/roles?view=aspnetcore-10.0
 - https://learn.microsoft.com/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0
 - https://learn.microsoft.com/aspnet/core/security/data-protection/implementation/key-storage-providers?view=aspnetcore-10.0
+
+## Profili dhe stafi
+
+Te Profili im, përdoruesi ndryshon emrin e plotë dhe fjalëkalimin. Emri i përdoruesit dhe roli shfaqen vetëm për lexim. Administratori hap Shto staf për të krijuar llogari me një nga katër rolet. Nuk ka regjistrim publik. Butoni Dil mbyll sesionin.
+
+PUT /api/auth/profile përditëson vetëm emrin e përdoruesit të autentikuar dhe kërkon CSRF; roli dhe statusi nuk ndryshohen këtu.
