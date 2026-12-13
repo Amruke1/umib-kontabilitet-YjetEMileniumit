@@ -6,14 +6,13 @@ import type { Customer } from '../types/Customer'
 type Props = {
   customers: Customer[]
   setCustomers: Dispatch<SetStateAction<Customer[]>>
-  demo: boolean
   loading: boolean
   connected: boolean
   retry: () => void
   canManage: boolean
 }
 
-export default function Customers({ customers, setCustomers, demo, loading, connected, retry, canManage }: Props) {
+export default function Customers({ customers, setCustomers, loading, connected, retry, canManage }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -44,7 +43,7 @@ export default function Customers({ customers, setCustomers, demo, loading, conn
     if (!canManage || !pendingDelete || submitting.current) return
     submitting.current = true; setSaving(true); setError(''); setSuccess('')
     try {
-      if (!demo) await deleteCustomer(pendingDelete.id)
+      await deleteCustomer(pendingDelete.id)
       setCustomers(current => current.filter(customer => customer.id !== pendingDelete.id))
       if (editingId === pendingDelete.id) resetForm()
       setPendingDelete(null); setSuccess('Klienti u fshi me sukses.')
@@ -63,9 +62,7 @@ export default function Customers({ customers, setCustomers, demo, loading, conn
     setSaving(true)
     try {
       const input = { name: name.trim(), email: email.trim() || null, phone: phone.trim() || null }
-      const customer = demo
-        ? { ...input, id: editingId ?? Math.max(0, ...customers.map(item => item.id)) + 1 }
-        : editingId === null ? await addCustomer(input) : await updateCustomer(editingId, input)
+      const customer = editingId === null ? await addCustomer(input) : await updateCustomer(editingId, input)
       setCustomers((current) => editingId === null ? [...current, customer] : current.map(item => item.id === editingId ? customer : item))
       resetForm()
       setSuccess(editingId === null ? 'Klienti u shtua me sukses.' : 'Klienti u përditësua me sukses.')
@@ -83,7 +80,7 @@ export default function Customers({ customers, setCustomers, demo, loading, conn
           <div><p className="eyebrow">REGJISTRI I KLIENTËVE</p><h1>Klientët</h1><p>Të dhënat e kontaktit të klientëve tuaj.</p></div>
           <span className="count">{connected ? customers.length : '—'} klientë</span>
         </div>
-        {!connected && !loading && <div className="message error" role="alert">API-ja nuk është e qasshme. Hapni demonstrimin ose provoni lidhjen përsëri. <button type="button" className="text-button" onClick={retry}>Provo përsëri</button></div>}
+        {!connected && !loading && <div className="message error" role="alert">Shërbimi nuk është i qasshëm. Provoni përsëri. <button type="button" className="text-button" onClick={retry}>Provo përsëri</button></div>}
         {!canManage && <p className="message" role="status">Keni qasje vetëm për leximin e klientëve.</p>}
         {canManage && <form className="customer-form" onSubmit={submit}>
           <h2>{editingId === null ? 'Shto klient' : `Ndrysho klientin #${editingId}`}</h2>
@@ -124,7 +121,6 @@ export default function Customers({ customers, setCustomers, demo, loading, conn
             </div>
           </section>
         )}
-        <p className="storage-note">{demo ? 'Demonstrim: ndryshimet mbeten gjatë navigimit dhe humbin kur rifreskoni faqen ose ndërroni modalitetin.' : 'Të dhënat ruhen përmes API-së në databazë.'}</p>
     </>
   )
 }

@@ -79,7 +79,10 @@ public static class AuthConfiguration
             options.AddPolicy("authentication", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
+                    // Integration scenarios share a client IP and perform many independent logins.
+                    // Live deployments retain the normal authentication limit.
+                    PermitLimit = environment.IsEnvironment("Testing") ? 1000 : 30,
+                    Window = TimeSpan.FromMinutes(1), QueueLimit = 0
                 }));
             options.OnRejected = async (context, cancellationToken) =>
             {

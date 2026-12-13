@@ -85,7 +85,6 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
         ? <button className="text-button auth-link" disabled={saving} onClick={switchMode}>{setup ? 'Kthehu te hyrja' : 'Konfiguro administratorin e parë'}</button>
         : <p className="auth-note">Llogaria e parë ende nuk është konfiguruar. Përgjegjësi i projektit duhet të aktivizojë konfigurimin.</p>)}
       {!setupStatus?.required && <p className="auth-note">Nuk keni llogari? Kontaktoni administratorin për regjistrim.</p>}
-      <a className="demo-link" href="/?demo=1">Shiko demonstrimin me të dhëna fiktive ↗</a>
     </section>
   </main>
 }

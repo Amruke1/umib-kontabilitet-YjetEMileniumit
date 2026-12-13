@@ -1,0 +1,62 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MiniERP.Data;
+using MiniERP.Models;
+using MiniERP.Security;
+
+namespace MiniERP.Controllers;
+
+[ApiController]
+[Route("api/business")]
+[Authorize]
+[RequestSizeLimit(8192)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class BusinessController(AuthDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Get() => Ok(new
+    {
+        profile = await db.BusinessProfiles.AsNoTracking().SingleOrDefaultAsync(),
+        currency = "EUR"
+    });
+
+    [HttpPut]
+    [Authorize(Policy = AccessPolicies.Administration)]
+    public async Task<IActionResult> Put(BusinessProfileRequest input)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+        var profile = await db.BusinessProfiles.SingleOrDefaultAsync();
+        if (profile is null)
+        {
+            profile = new BusinessProfile();
+            db.BusinessProfiles.Add(profile);
+        }
+        profile.Name = input.Name.Trim();
+        profile.RegistrationNumber = Clean(input.RegistrationNumber);
+        profile.Email = Clean(input.Email);
+        profile.Phone = Clean(input.Phone);
+        profile.Address = Clean(input.Address);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return Ok(new { profile, currency = "EUR" });
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
+
+public sealed class BusinessProfileRequest
+{
+    [Required, MaxLength(150)]
+    public string Name { get; init; } = string.Empty;
+    [MaxLength(50)]
+    public string? RegistrationNumber { get; init; }
+    [EmailAddress, MaxLength(254)]
+    public string? Email { get; init; }
+    [MaxLength(30)]
+    public string? Phone { get; init; }
+    [MaxLength(300)]
+    public string? Address { get; init; }
+}

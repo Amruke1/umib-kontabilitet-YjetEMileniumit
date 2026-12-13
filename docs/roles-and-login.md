@@ -1,5 +1,7 @@
 # Hyrja dhe rolet
 
+Për aktivizimin e klientëve të jashtëm, shih [Aktivizimi i një biznesi](client-onboarding.md). Çdo biznes përdor instalim dhe databazë të veçantë.
+
 Përdoruesit hyjnë me emër përdoruesi dhe fjalëkalim. Llogaritë, rolet dhe çelësat
 e sesioneve ruhen në PostgreSQL, në skemën `auth`. Tabela ekzistuese
 `public.customers` vazhdon të përdoret pa ndryshime.
@@ -68,7 +70,6 @@ Kur `VITE_API_URL` nuk është caktuar, frontend-i përdor të njëjtin hostname
   të fjalëkalimit, shfletuesi aktual merr sesion të ri.
 - Çelësat e mbrojtjes së cookie-ve ruhen në databazën private, që sesionet të
   vazhdojnë pas ripublikimit në Render.
-- Demonstrimi `?demo=1` përdor vetëm të dhëna fiktive në memorie.
 
 ## Testimi
 
@@ -107,3 +108,5 @@ Fjalëkalimi plotësohet në dritaren e PowerShell-it dhe nuk shkruhet në koman
 Te Profili im, përdoruesi ndryshon emrin e plotë dhe fjalëkalimin. Emri i përdoruesit dhe roli shfaqen vetëm për lexim. Administratori hap Shto staf për të krijuar llogari me një nga katër rolet. Nuk ka regjistrim publik. Butoni Dil mbyll sesionin.
 
 PUT /api/auth/profile përditëson vetëm emrin e përdoruesit të autentikuar dhe kërkon CSRF; roli dhe statusi nuk ndryshohen këtu.
+
+Demonstrimi publik është hequr. Çdo hyrje në hapësirën e punës kërkon sesion të vlefshëm, edhe me `?demo=1`. Llogaria ekzistuese e testimit nuk ndryshohet ose fshihet nga ky përditësim.
