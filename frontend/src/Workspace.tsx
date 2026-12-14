@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Icon from './Icon'
 import Customers from './pages/Customers'
 import { getCustomers } from './api/customers'
 import type { Customer } from './types/Customer'
@@ -93,12 +94,12 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
       <div className="brand"><span className="brand-mark" aria-hidden="true">m.</span><span>mini<span className="brand-light">erp</span><small>YJET E MILENIUMIT</small></span></div>
       <p className="nav-label">{business?.name ?? 'Modulet'}</p>
       <nav aria-label="Navigimi kryesor">{visiblePages.map(item => (
-        <button key={item.page} className={`nav-item ${page === item.page ? 'active' : ''}`} onClick={() => navigate(item.page)} aria-current={page === item.page ? 'page' : undefined}>
-          <span aria-hidden="true">{item.icon}</span>{pageTitles[item.page]}
+        <button key={item.page} className={`nav-item ${page === item.page ? 'active' : ''}`} onClick={() => navigate(item.page)} title={pageTitles[item.page]} aria-label={pageTitles[item.page]} aria-current={page === item.page ? 'page' : undefined}>
+          <Icon name={item.page} /><span className="nav-item-label">{pageTitles[item.page]}</span>
           {item.page === 'customers' && <span className="nav-number">{available ? customers.length : '—'}</span>}
         </button>
       ))}</nav>
-      <div className="team-label"><span className="avatar" aria-hidden="true">{user?.displayName.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('') ?? 'YM'}</span><div>{user.displayName}<small>{roleLabels[user.role]}</small></div></div>
+      <button type="button" className="team-label" title="Profili im" aria-label="Hap profilin tim" onClick={() => navigate('profile')}><span className="avatar" aria-hidden="true">{user?.displayName.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('') ?? 'YM'}</span><div>{user.displayName}<small>{roleLabels[user.role]}</small></div></button>
       <label className="mobile-nav">Moduli<select value={page} onChange={event => { setPage(event.target.value as keyof typeof pageTitles); window.scrollTo(0, 0) }}>
         {visiblePages.map(item => <option key={item.page} value={item.page}>{pageTitles[item.page]}</option>)}
         {user && <option value="profile">Profili im</option>}
@@ -106,8 +107,8 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
     </aside>
     <div className="workspace">
       <header className="topbar"><div><strong>{pageTitle}</strong></div><div className="account-actions">
-        {canView && <span className={`connection ${status}`} role="status"><i />{available ? 'API e lidhur' : status === 'loading' ? 'Duke u lidhur' : 'API e palidhur'}</span>}
-        {user && <><button className="text-button desktop-account-action" onClick={() => navigate('profile')}>Profili im</button><button className="text-button" disabled={signingOut} onClick={signOut}>{signingOut ? 'Duke dalë…' : 'Dil'}</button></>}
+        {canView && <span className={`connection ${status}`} role="status"><i />{available ? 'Të dhënat u përditësuan' : status === 'loading' ? 'Duke ngarkuar' : 'Lidhja u ndërpre'}</span>}
+        {user && <><button className="profile-pill desktop-account-action" onClick={() => navigate('profile')}><span className="avatar" aria-hidden="true">{user.displayName.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('')}</span><span>{user.displayName}</span><Icon name="chevron" /></button><button className="text-button logout-button" title="Dil nga llogaria" disabled={signingOut} onClick={signOut}><Icon name="logout" />{signingOut ? 'Duke dalë…' : 'Dil'}</button></>}
       </div></header>
       <main id="workspace" tabIndex={-1}>
         {businessError && <p className="message error" role="alert">{businessError} <button className="text-button" onClick={() => setBusinessAttempt(value => value + 1)}>Provo përsëri</button></p>}
@@ -122,22 +123,22 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
           : page === 'users' && user?.role === 'Administrator' ? <Users currentUser={user} />
           : page === 'profile' && user ? <Profile user={user} onUpdated={account => onProfileUpdated?.(account)} onAddStaff={() => navigate('users')} /> : <>
           <section className="overview-hero" aria-labelledby="overview-title">
-            <div><h1 id="overview-title">Përmbledhja</h1>
+            <div><p className="eyebrow">{business?.name ?? 'HAPËSIRA JUAJ E PUNËS'}</p><h1 id="overview-title">Mirë se erdhët, {user.displayName.trim().split(/\s+/)[0]}.</h1>
               <p>{user?.role === 'Warehouse' ? 'Kontrollo sasitë dhe lëvizjet e magazinës.' : 'Hap modulet që përdor më shpesh.'}</p>
             </div>
-            <div className="overview-links">{visiblePages.filter(item => shortcuts.includes(item.page)).map(item => <button key={item.page} onClick={() => navigate(item.page)}>{pageTitles[item.page]} <span aria-hidden="true">→</span></button>)}</div>
+            <div className="overview-links">{visiblePages.filter(item => shortcuts.includes(item.page)).map(item => <button key={item.page} onClick={() => navigate(item.page)}>{pageTitles[item.page]} <Icon name="arrow" /></button>)}</div>
           </section>
           {status === 'offline' && <div className="message error" role="alert">Nuk mund të lidhemi me API-në. <button className="text-button" onClick={retry}>Provo përsëri</button></div>}
           {canView && <section className="stats-grid" aria-label="Përmbledhja e klientëve">
-            {[['Klientë gjithsej', customers.length], ['Me email', customers.filter(c => c.email).length], ['Me telefon', customers.filter(c => c.phone).length]].map(([label, value]) => (
-              <article className="stat-card" key={label}><p>{label}</p><strong>{available ? value : '—'}</strong></article>
+            {[['Klientë gjithsej', customers.length], ['Me email', customers.filter(c => c.email).length], ['Me telefon', customers.filter(c => c.phone).length]].map(([label, value], index) => (
+              <article className="stat-card" key={label}><div className="stat-card-top"><span className="stat-icon"><Icon name={['customers', 'mail', 'phone'][index]} /></span><span className="stat-marker" aria-hidden="true">↗</span></div><strong>{available ? value : '—'}</strong><p>{label}</p></article>
             ))}
           </section>}
           <div className={`overview-grid ${!canView ? 'single-column' : ''}`}>
             {canView && <section className="panel"><div className="panel-heading"><h2>Klientët e regjistruar</h2><button className="text-button" onClick={() => navigate('customers')}>Shiko të gjithë</button></div>
               {!available ? <div className="empty">{status === 'loading' ? 'Duke ngarkuar kontaktet…' : 'Kontaktet nuk janë të qasshme.'}</div> : customers.length === 0 ? <div className="empty">Regjistri është bosh.</div> : <div className="contact-list">{customers.slice(0, 5).map(c => <div className="contact-row" key={c.id}><span className="contact-avatar" aria-hidden="true">{c.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</span><div><strong>{c.name}</strong><small>{c.email ?? c.phone ?? 'Pa të dhëna kontakti'}</small></div><span className="record-id">#{c.id}</span></div>)}</div>}
             </section>}
-            <section className="flow-panel"><h2>Nga blerja te dorëzimi</h2><ol>
+            <section className="flow-panel"><span className="flow-icon"><Icon name="orders" /></span><p className="eyebrow">RRJEDHA E PUNËS</p><h2>Nga blerja<br />te dorëzimi.</h2><ol>
               <li><strong>Pranimi</strong><p>Magazina konfirmon sasitë para postimit të blerjes.</p></li>
               <li><strong>Rezervimi</strong><p>Shitësi rezervon sasinë për porosinë e klientit.</p></li>
               <li><strong>Dorëzimi</strong><p>Magazina konfirmon dorëzimin dhe kontabilisti poston daljen.</p></li>
