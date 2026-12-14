@@ -33,7 +33,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
     getBusiness().then(result => {
       if (!active) return
       setBusiness(result.profile); setBusinessError('')
-      if (!result.profile && user.role === 'Administrator') setPage('business')
+
     }).catch(reason => { if (active) setBusinessError(reason instanceof Error ? reason.message : 'Të dhënat e biznesit nuk u ngarkuan.') })
     return () => { active = false }
   }, [businessAttempt, user.role])
@@ -75,7 +75,6 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
     { page: 'stock', icon: '▦', visible: !!user },
     { page: 'payments', icon: '€', visible: canViewSuppliers },
     { page: 'accounting', icon: '▥', visible: canViewSuppliers },
-    { page: 'business', icon: '▣', visible: user.role === 'Administrator' },
     { page: 'users', icon: '◉', visible: user?.role === 'Administrator' },
   ]
   const visiblePages = navigation.filter(item => item.visible)
@@ -85,6 +84,15 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
     setPage(target)
     document.getElementById('workspace')?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
+  }
+
+  if (user.role === 'Administrator' && (business === undefined || business === null)) {
+    return <div className="business-onboarding"><header><strong>miniERP</strong><button className="text-button" onClick={signOut} disabled={signingOut}>Dil</button></header><main>
+      {accountError && <p className="message error" role="alert">{accountError}</p>}
+      {businessError ? <div className="message error" role="alert">{businessError}<button onClick={() => setBusinessAttempt(value => value + 1)}>Provo përsëri</button></div>
+        : business === undefined ? <p role="status">Duke ngarkuar biznesin…</p>
+        : <Business profile={null} onboarding onSaved={profile => { setBusiness(profile); setPage('overview') }} />}
+    </main></div>
   }
 
   return <div className="app-shell">
@@ -113,15 +121,14 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
       <main id="workspace" tabIndex={-1}>
         {businessError && <p className="message error" role="alert">{businessError} <button className="text-button" onClick={() => setBusinessAttempt(value => value + 1)}>Provo përsëri</button></p>}
         {accountError && <p className="message error" role="alert">{accountError}</p>}
-        {page === 'business' && user.role === 'Administrator' ? (business === undefined ? <p role="status">Duke ngarkuar biznesin…</p> : <Business key={business?.id ?? 'new'} profile={business} onSaved={setBusiness} onAddStaff={() => navigate('users')} />)
-          : page === 'payments' && canViewSuppliers ? <Payments />
+        {page === 'payments' && canViewSuppliers ? <Payments />
           : page === 'accounting' && canViewSuppliers ? <Accounting />
           : user && page === 'stock' ? <StockHistory role={user.role} />
           : user && (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments key={page} kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
           : user && (page === 'products' || (page === 'suppliers' && canViewSuppliers)) ? <Catalog key={page} kind={page} role={user.role} />
           : page === 'customers' && canView ? <Customers customers={customers} setCustomers={setCustomers} loading={status === 'loading'} connected={available} retry={retry} canManage={canManage} />
           : page === 'users' && user?.role === 'Administrator' ? <Users currentUser={user} />
-          : page === 'profile' && user ? <Profile user={user} onUpdated={account => onProfileUpdated?.(account)} onAddStaff={() => navigate('users')} onSignOut={signOut} signingOut={signingOut} /> : <>
+          : page === 'profile' && user ? <Profile user={user} onUpdated={account => onProfileUpdated?.(account)} onAddStaff={() => navigate('users')} onSignOut={signOut} signingOut={signingOut} business={business} onBusinessSaved={setBusiness} /> : <>
           <section className="overview-hero" aria-labelledby="overview-title">
             <div><h1 id="overview-title">Përmbledhja</h1>
               <p>{user?.role === 'Warehouse' ? 'Kontrollo sasitë dhe lëvizjet e magazinës.' : 'Hap modulet që përdor më shpesh.'}</p>

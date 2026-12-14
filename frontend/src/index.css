@@ -113,7 +113,7 @@ main#workspace { max-width: 1450px; margin: 0 auto; padding: 32px clamp(18px, 4v
 .workspace-footer { margin-top: 28px; border-top: 1px solid var(--line); padding: 15px 0; color: var(--muted); font-size: .76rem; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .customer-form { padding: clamp(16px, 3vw, 24px); margin-bottom: 18px; }
 .customer-form h2 { margin-bottom: 13px; }
-.customer-form > button { margin-top: 14px; margin-right: 8px; }
+.customer-form > button { margin-top: 20px; margin-right: 8px; }
 .form-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px; }
 label { display: grid; gap: 6px; min-width: 0; font-weight: 650; font-size: .85rem; }
 label > small { font-weight: 400; color: var(--muted); }
@@ -170,3 +170,44 @@ td.row-actions { display: table-cell; white-space: nowrap; }
 .profile-signout h2 { margin: 0 0 6px; }
 .profile-signout p { margin: 0; color: var(--muted); }
 .topbar .account-actions { justify-content: flex-end; }
+
+.business-onboarding { max-width: 850px; margin: 0 auto; padding: 24px; }
+.business-onboarding > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 36px; }
+.business-onboarding > main { padding: 0; }
+.setup-steps { list-style: none; display: flex; padding: 0; gap: 12px; margin: 24px 0; }
+.setup-steps li { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--muted); border-bottom: 3px solid #e5e2ed; padding-bottom: 14px; }
+.setup-steps li.current { color: var(--accent-dark); border-color: var(--accent-dark); font-weight: 700; }
+.setup-steps li.complete { border-color: #788d73; }
+.setup-steps li > span { border: 1px solid currentColor; border-radius: 50%; min-width: 26px; height: 26px; display: grid; place-items: center; }
+.setup-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.setup-review { display: grid; gap: 14px; margin: 20px 0; overflow-wrap: anywhere; }
+.setup-review dt { color: var(--muted); font-size: .85rem; }
+.setup-review dd { margin: 4px 0 0; }
+@media(max-width: 480px) { .business-onboarding { padding: 16px; } .setup-steps { gap: 6px; font-size: .8rem; } .setup-steps li { gap: 4px; } }
+
+/* Shared form rhythm: 8px labels, 16px fields, 20px actions. */
+:root { --control-height: 44px; --field-gap: 16px; --action-gap: 12px; --form-action-space: 20px; }
+button, input:not([type="checkbox"]):not([type="radio"]), select, textarea { line-height: 1.4; }
+input:not([type="checkbox"]):not([type="radio"]), select { min-height: var(--control-height); padding: 10px 12px; font-size: .875rem; }
+textarea { width: 100%; min-height: 104px; padding: 10px 12px; font: inherit; font-size: .875rem; color: var(--ink); background: #fbfbfe; border: 1px solid #cdd0df; border-radius: 8px; resize: vertical; }
+label { gap: 8px; line-height: 1.4; }
+label > small { line-height: 1.45; }
+.form-fields, .inventory-fields { gap: var(--field-gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: start; }
+.inventory-line .inventory-line-fields { gap: var(--field-gap); align-items: end; }
+.customer-form h2 { margin-bottom: 20px; }
+.customer-form > button { margin-top: var(--form-action-space); margin-right: 0; }
+.customer-form > button + button { margin-left: var(--action-gap); }
+.setup-buttons, .catalog-actions, .inventory-actions { gap: var(--action-gap); margin-top: var(--form-action-space); align-items: center; flex-wrap: wrap; }
+.setup-buttons > button, .catalog-actions > button, .inventory-actions > button { margin: 0; min-height: var(--control-height); }
+.inventory-line-fields .text-button { min-height: var(--control-height); }
+.customer-form .checkbox-field { gap: 8px; margin-top: var(--field-gap); }
+.auth-card .auth-form { gap: var(--field-gap); margin-top: 24px; margin-bottom: 20px; }
+.auth-form > button[type="submit"], .auth-form > button:last-of-type { margin-top: 4px; min-height: var(--control-height); }
+.auth-form .password-field { gap: 12px; }
+.row-actions > button + button { margin-left: 8px; }
+@media (max-width: 620px) {
+  .form-fields, .inventory-fields { grid-template-columns: minmax(0, 1fr); }
+  .inventory-line .inventory-line-fields { grid-template-columns: minmax(0, 1fr); }
+  .setup-buttons, .catalog-actions, .inventory-actions { row-gap: 10px; }
+  .profile-signout { flex-wrap: wrap; padding: 20px; }
+}

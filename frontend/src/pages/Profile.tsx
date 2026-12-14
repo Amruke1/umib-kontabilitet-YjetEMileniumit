@@ -4,8 +4,12 @@ import { updateProfile } from '../api/auth'
 import { roleLabels } from '../types/User'
 import type { UserAccount } from '../types/User'
 import Password from './Password'
+import Business from './Business'
+import type { BusinessProfile } from '../api/business'
 
-export default function Profile({ user, onUpdated, onAddStaff, onSignOut, signingOut }: {
+export default function Profile({ user, onUpdated, onAddStaff, onSignOut, signingOut, business, onBusinessSaved }: {
+  business: BusinessProfile | null | undefined
+  onBusinessSaved: (profile: BusinessProfile) => void
   user: UserAccount
   onUpdated: (user: UserAccount) => void
   onSignOut: () => void
@@ -48,6 +52,7 @@ export default function Profile({ user, onUpdated, onAddStaff, onSignOut, signin
       {error && <p className="message error" role="alert">{error}</p>}
       {success && <p className="message success" role="status">Profili u përditësua me sukses.</p>}
     </form>
+    {user.role === 'Administrator' && business && <Business key={business.id} profile={business} onSaved={onBusinessSaved} />}
     <Password />
     <section className="profile-signout" aria-labelledby="signout-heading">
       <div><h2 id="signout-heading">Dil nga llogaria</h2><p>Përfundo sesionin në këtë pajisje.</p></div>

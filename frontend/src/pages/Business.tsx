@@ -3,15 +3,16 @@ import type { FormEvent } from 'react'
 import { saveBusiness } from '../api/business'
 import type { BusinessInput, BusinessProfile } from '../api/business'
 
-export default function Business({ profile, onSaved, onAddStaff }: {
+export default function Business({ profile, onSaved, onboarding = false }: {
   profile: BusinessProfile | null
   onSaved: (profile: BusinessProfile) => void
-  onAddStaff: () => void
+  onboarding?: boolean
 }) {
   const [input, setInput] = useState<BusinessInput>({
     name: profile?.name ?? '', registrationNumber: profile?.registrationNumber ?? '',
     email: profile?.email ?? '', phone: profile?.phone ?? '', address: profile?.address ?? '',
   })
+  const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
@@ -23,6 +24,7 @@ export default function Business({ profile, onSaved, onAddStaff }: {
     if (saving) return
     setError(''); setSuccess(false)
     if (!input.name.trim()) { setError('Shkruani emrin e biznesit.'); return }
+    if (onboarding && step < 2) { setStep(value => value + 1); return }
     setSaving(true)
     try {
       const result = await saveBusiness(input)
@@ -32,22 +34,29 @@ export default function Business({ profile, onSaved, onAddStaff }: {
     finally { setSaving(false) }
   }
   return <>
-    <div className="page-heading"><div><p className="eyebrow">BIZNESI JUAJ</p><h1>{profile ? 'Të dhënat e biznesit' : 'Mirë se vini në Mini ERP'}</h1>
-      <p>{profile ? 'Përditësoni të dhënat e kompanisë suaj.' : 'Filloni me të dhënat e biznesit, pastaj shtoni stafin dhe produktet.'}</p></div></div>
+    <div className="page-heading"><div><p className="eyebrow">BIZNESI JUAJ</p><h1>{onboarding ? 'Mirë se vini në Mini ERP' : 'Të dhënat e biznesit'}</h1>
+      <p>{onboarding ? 'Konfiguroni biznesin në tre hapa. Më vonë mund t’i ndryshoni të dhënat te profili.' : 'Përditësoni të dhënat e kompanisë suaj.'}</p></div></div>
+    {onboarding && <ol className="setup-steps" aria-label="Hapat e konfigurimit">{['Biznesi', 'Kontakti', 'Konfirmimi'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className={step === index ? 'current' : step > index ? 'complete' : ''}><span>{index + 1}</span>{label}</li>)}</ol>}
     <form className="customer-form" onSubmit={submit}>
-      <h2>{profile ? 'Profili i biznesit' : 'Hapi 1 — Konfiguroni biznesin'}</h2>
+      <h2>{onboarding ? ['Emri dhe regjistrimi', 'Si mund t’ju kontaktojnë?', 'Kontrolloni të dhënat'][step] : 'Profili i biznesit'}</h2>
       <div className="form-fields">
-        <label>Emri i biznesit<input name="businessName" required maxLength={150} autoComplete="organization" value={input.name} onChange={event => set('name', event.target.value)} disabled={saving} /></label>
-        <label>Numri i regjistrimit<input maxLength={50} value={input.registrationNumber ?? ''} onChange={event => set('registrationNumber', event.target.value)} disabled={saving} /></label>
-        <label>Email i biznesit<input type="email" maxLength={254} autoComplete="email" value={input.email ?? ''} onChange={event => set('email', event.target.value)} disabled={saving} /></label>
-        <label>Telefoni<input type="tel" maxLength={30} autoComplete="tel" value={input.phone ?? ''} onChange={event => set('phone', event.target.value)} disabled={saving} /></label>
-        <label>Adresa<input maxLength={300} autoComplete="street-address" value={input.address ?? ''} onChange={event => set('address', event.target.value)} disabled={saving} /></label>
-        <label>Valuta<input value="EUR (€)" readOnly /></label>
+        {(!onboarding || step === 0) && <>
+          <label>Emri i biznesit<input name="businessName" required maxLength={150} autoComplete="organization" value={input.name} onChange={event => set('name', event.target.value)} disabled={saving} /></label>
+          <label>Numri i regjistrimit (opsional)<input maxLength={50} value={input.registrationNumber ?? ''} onChange={event => set('registrationNumber', event.target.value)} disabled={saving} /></label>
+        </>}
+        {(!onboarding || step === 1) && <>
+          <label>Email i biznesit (opsional)<input type="email" maxLength={254} autoComplete="email" value={input.email ?? ''} onChange={event => set('email', event.target.value)} disabled={saving} /></label>
+          <label>Telefoni (opsional)<input type="tel" maxLength={30} autoComplete="tel" value={input.phone ?? ''} onChange={event => set('phone', event.target.value)} disabled={saving} /></label>
+          <label>Adresa (opsionale)<input maxLength={300} autoComplete="street-address" value={input.address ?? ''} onChange={event => set('address', event.target.value)} disabled={saving} /></label>
+        </>}
+        {(!onboarding || step === 2) && <label>Valuta<input value="EUR (€)" readOnly /></label>}
       </div>
-      <button disabled={saving}>{saving ? 'Duke ruajtur…' : 'Ruaj të dhënat'}</button>
+      {onboarding && step === 2 && <dl className="setup-review">{[['Biznesi', input.name], ['Numri i regjistrimit', input.registrationNumber], ['Email', input.email], ['Telefoni', input.phone], ['Adresa', input.address]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Nuk është plotësuar'}</dd></div>)}</dl>}
+      <div className="setup-buttons">{onboarding && step > 0 && <button type="button" className="secondary" disabled={saving} onClick={() => { setStep(value => value - 1); setError('') }}>Prapa</button>}
+        <button key={onboarding ? step : 'save'} disabled={saving}>{saving ? 'Duke ruajtur…' : onboarding ? step < 2 ? 'Vazhdo' : 'Përfundo konfigurimin' : 'Ruaj të dhënat'}</button>
+      </div>
       {error && <p className="message error" role="alert">{error}</p>}
-      {success && <p className="message success" role="status">Të dhënat e biznesit u ruajtën.</p>}
+      {success && !onboarding && <p className="message success" role="status">Të dhënat e biznesit u ruajtën.</p>}
     </form>
-    {(profile || success) && <section className="panel"><h2>Hapi 2 — Ekipi juaj</h2><p>Krijoni llogari individuale për stafin dhe caktoni rolin e secilit.</p><button onClick={onAddStaff}>Shto staf</button></section>}
   </>
 }
