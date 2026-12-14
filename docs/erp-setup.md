@@ -14,6 +14,8 @@ Skripti hap një transaksion dhe shton skemën `erp` me 9 tabela, 14 llogari kon
 
 Për blerjet dhe porositë, ekzekuto një herë `Database/erp-stock-workflow.sql` pas `erp.sql`. Ky migrim shton identifikuesin e kërkesës dhe indeksin unik te `erp.documents`. Udhëzimet e përdorimit janë te [Blerjet, porositë dhe stoku](inventory-workflow.md).
 
+Pas migrimit `erp-stock-workflow.sql`, ekzekuto `Database/erp-document-lines.sql` një herë. Ky migrim shton tabelën e dhjetë `erp.document_lines`, verifikon dokumentet historike dhe heq kolonën e vjetër `LinesJson`. Lexo [udhëzimin e migrimit](phase-1-document-lines.md) përpara ekzekutimit.
+
 Në prodhim përgatit backup ose pikë rikthimi, provo skriptet në databazë prove dhe aplikoji para deploy-it të API-së. `/health/ready` verifikon qasjen te klientët, përdoruesit, katalogu dhe struktura e dokumenteve. Faqja dhe API-ja në Render përdorin të njëjtin host HTTPS.
 
 ## Produktet dhe furnitorët

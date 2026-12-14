@@ -84,6 +84,40 @@ public sealed class RoleFixture : IAsyncLifetime
                 await using var applySchema = new NpgsqlCommand(schema, db);
                 await applySchema.ExecuteNonQueryAsync();
             }
+            // Exercise the migration against a populated legacy database, not just an empty schema.
+            await using (var seed = new NpgsqlCommand("""
+                WITH customer AS (
+                    INSERT INTO public.customers(name) VALUES ('Migration test') RETURNING id
+                ), product AS (
+                    INSERT INTO erp.products ("Sku", "Name", "SalePrice")
+                    VALUES ('MIGRATION-TEST', 'Current name', 99) RETURNING "Id"
+                )
+                INSERT INTO erp.documents ("Kind", "Status", "CustomerId", "PartyName", "Date", "DueDate",
+                    "Reference", "LinesJson", "Net", "Vat", "Total")
+                SELECT 'sale', 'draft', customer.id, 'Migration test', '2031-01-01', '2031-01-02',
+                    'Migration test', jsonb_build_array(jsonb_build_object('ProductId', product."Id",
+                    'Sku', 'OLD-SKU', 'Name', 'Historical name', 'Quantity', 2.5, 'UnitPrice', 4.125,
+                    'Amount', 10.31))::text, 10.31, 0, 10.31 FROM customer CROSS JOIN product
+                """, db))
+                await seed.ExecuteNonQueryAsync();
+            var migration = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Database", "erp-document-lines.sql"));
+            await using (var applyMigration = new NpgsqlCommand(migration, db))
+                await applyMigration.ExecuteNonQueryAsync();
+            await using (var verify = new NpgsqlCommand("""
+                SELECT count(*) FROM erp.document_lines l JOIN erp.documents d ON d."Id" = l."DocumentId"
+                JOIN erp.products p ON p."Id" = l."ProductId"
+                WHERE d."Reference" = 'Migration test' AND d."Total" = 10.31 AND l."LineNumber" = 1
+                  AND l."Sku" = 'OLD-SKU' AND l."Name" = 'Historical name' AND l."Quantity" = 2.5
+                  AND l."UnitPrice" = 4.125 AND l."Amount" = 10.31 AND p."SalePrice" = 99
+                """, db))
+                Assert.Equal(1L, await verify.ExecuteScalarAsync());
+            await using (var clean = new NpgsqlCommand("""
+                DELETE FROM erp.document_lines WHERE "DocumentId" IN (SELECT "Id" FROM erp.documents WHERE "Reference" = 'Migration test');
+                DELETE FROM erp.documents WHERE "Reference" = 'Migration test';
+                DELETE FROM erp.products WHERE "Sku" = 'MIGRATION-TEST';
+                DELETE FROM public.customers WHERE name = 'Migration test';
+                """, db))
+                await clean.ExecuteNonQueryAsync();
         }
         using var setup = await Send(Admin, HttpMethod.Post, "/api/auth/setup", new
         {

@@ -10,6 +10,8 @@ import type { BusinessProfile } from './api/business'
 import Catalog from './pages/Catalog'
 import InventoryDocuments from './pages/InventoryDocuments'
 import StockHistory from './pages/StockHistory'
+import Payments from './pages/Payments'
+import Accounting from './pages/Accounting'
 import { logout } from './api/auth'
 import { ApiError } from './api/http'
 import { canReadCustomers, canWriteCustomers, roleLabels } from './types/User'
@@ -18,7 +20,7 @@ import type { UserAccount } from './types/User'
 const pageTitles = {
   profile: 'Profili im', business: 'Biznesi',
   overview: 'Përmbledhja', customers: 'Klientët', products: 'Produktet', suppliers: 'Furnitorët',
-  purchases: 'Blerjet', orders: 'Porositë', stock: 'Magazina', users: 'Përdoruesit',
+  purchases: 'Blerjet', orders: 'Porositë', stock: 'Magazina', payments: 'Pagesat', accounting: 'Kontabiliteti', users: 'Përdoruesit',
 }
 
 export default function Workspace({ user, onSignedOut, onProfileUpdated }: { user: UserAccount; onSignedOut?: () => void; onProfileUpdated?: (user: UserAccount) => void }) {
@@ -71,6 +73,8 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
     { page: 'purchases', icon: '▧', visible: !!user && canViewPurchases },
     { page: 'orders', icon: '▤', visible: !!user },
     { page: 'stock', icon: '▦', visible: !!user },
+    { page: 'payments', icon: '€', visible: canViewSuppliers },
+    { page: 'accounting', icon: '▥', visible: canViewSuppliers },
     { page: 'business', icon: '▣', visible: user.role === 'Administrator' },
     { page: 'users', icon: '◉', visible: user?.role === 'Administrator' },
   ]
@@ -109,6 +113,8 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
         {businessError && <p className="message error" role="alert">{businessError} <button className="text-button" onClick={() => setBusinessAttempt(value => value + 1)}>Provo përsëri</button></p>}
         {accountError && <p className="message error" role="alert">{accountError}</p>}
         {page === 'business' && user.role === 'Administrator' ? (business === undefined ? <p role="status">Duke ngarkuar biznesin…</p> : <Business key={business?.id ?? 'new'} profile={business} onSaved={setBusiness} onAddStaff={() => navigate('users')} />)
+          : page === 'payments' && canViewSuppliers ? <Payments />
+          : page === 'accounting' && canViewSuppliers ? <Accounting />
           : user && page === 'stock' ? <StockHistory role={user.role} />
           : user && (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments key={page} kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
           : user && (page === 'products' || (page === 'suppliers' && canViewSuppliers)) ? <Catalog key={page} kind={page} role={user.role} />
