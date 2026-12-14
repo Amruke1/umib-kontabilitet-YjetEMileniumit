@@ -1,5 +1,4 @@
 using System.Data;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniERP.Data;
 using MiniERP.Models;
@@ -21,7 +20,7 @@ public sealed class InventoryWorkflow(AppDbContext db)
     {
         ValidateKind(kind);
         if (!CanRead(role, kind)) throw Forbidden();
-        var query = db.Documents.AsNoTracking().Where(document => document.Kind == kind);
+        var query = db.Documents.AsNoTracking().Include(document => document.Lines).Where(document => document.Kind == kind);
         if (beforeId is not null) query = query.Where(document => document.Id < beforeId);
         var documents = await query.OrderByDescending(document => document.Id).Take(PageSize).ToListAsync(ct);
         return documents.Select(document => View(document, role, ReadLines(document))).ToArray();
@@ -29,7 +28,7 @@ public sealed class InventoryWorkflow(AppDbContext db)
 
     public async Task<InventoryDocumentView> Get(int id, string role, CancellationToken ct)
     {
-        var document = await VisibleDocuments(role).AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
+        var document = await VisibleDocuments(role).AsNoTracking().Include(document => document.Lines).SingleOrDefaultAsync(item => item.Id == id, ct);
         if (document is null) throw Missing();
         return View(document, role, ReadLines(document));
     }
@@ -56,7 +55,7 @@ public sealed class InventoryWorkflow(AppDbContext db)
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            var existing = await db.Documents.AsNoTracking()
+            var existing = await db.Documents.AsNoTracking().Include(document => document.Lines)
                 .SingleOrDefaultAsync(document => document.RequestId == input.RequestId, ct);
             if (existing is not null)
             {
@@ -83,7 +82,16 @@ public sealed class InventoryWorkflow(AppDbContext db)
                 Date = input.Date,
                 DueDate = input.DueDate,
                 Reference = input.Reference.Trim(),
-                LinesJson = JsonSerializer.Serialize(snapshots),
+                Lines = snapshots.Select((line, index) => new InventoryDocumentLine
+                {
+                    LineNumber = index + 1,
+                    ProductId = line.ProductId,
+                    Sku = line.Sku,
+                    Name = line.Name,
+                    Quantity = line.Quantity,
+                    UnitPrice = line.UnitPrice!.Value,
+                    Amount = line.Amount!.Value
+                }).ToList(),
                 Net = total,
                 Total = total
             };
@@ -116,7 +124,8 @@ public sealed class InventoryWorkflow(AppDbContext db)
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            var document = await VisibleDocuments(role).SingleOrDefaultAsync(item => item.Id == id, ct);
+            await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE MODE", ct);
+            var document = await VisibleDocuments(role).Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, ct);
             if (document is null) throw Missing();
             if (!CanAct(role, document.Kind, action)) throw Forbidden();
             var lines = ReadLines(document);
@@ -297,7 +306,9 @@ public sealed class InventoryWorkflow(AppDbContext db)
     }
 
     private static List<InventoryLine> ReadLines(InventoryDocument document) =>
-        JsonSerializer.Deserialize<List<InventoryLine>>(document.LinesJson) ?? [];
+        document.Lines.OrderBy(line => line.LineNumber)
+            .Select(line => new InventoryLine(line.ProductId, line.Sku, line.Name,
+                line.Quantity, line.UnitPrice, line.Amount)).ToList();
 
     private static InventoryDocumentView View(InventoryDocument document, string role, IReadOnlyList<InventoryLine> lines)
     {

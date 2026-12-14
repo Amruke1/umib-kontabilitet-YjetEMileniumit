@@ -1,0 +1,15 @@
+.financial-reports .report-kpis, .financial-reports .report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.financial-reports .report-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr)); align-items: start; }
+.financial-reports .report-panel { margin-top: 12px; min-width: 0; padding: 14px; }
+.financial-reports .report-amounts { width: 100%; }
+.financial-reports .report-amounts th { text-align: left; font-weight: 500; }
+.financial-reports .report-amounts td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.financial-reports .report-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.financial-reports .report-kpis strong { font-size: clamp(1.1rem, 2vw, 1.65rem); overflow-wrap: anywhere; }
+.financial-reports details { margin-top: 12px; }
+.financial-reports summary { cursor: pointer; font-weight: 600; }

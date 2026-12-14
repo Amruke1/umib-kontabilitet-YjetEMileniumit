@@ -12,10 +12,22 @@ public sealed class InventoryDocument
     public DateOnly Date { get; set; }
     public DateOnly DueDate { get; set; }
     public string Reference { get; set; } = string.Empty;
-    public string LinesJson { get; set; } = string.Empty;
+    public List<InventoryDocumentLine> Lines { get; set; } = [];
     public decimal Net { get; set; }
     public decimal Vat { get; set; }
     public decimal Total { get; set; }
+}
+
+public sealed class InventoryDocumentLine
+{
+    public int DocumentId { get; set; }
+    public int LineNumber { get; set; }
+    public int ProductId { get; set; }
+    public string Sku { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal Amount { get; set; }
 }
 
 public sealed class StockMovement

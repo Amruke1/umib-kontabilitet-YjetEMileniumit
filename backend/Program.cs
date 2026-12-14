@@ -32,6 +32,7 @@ builder.Services.AddDbContext<AuthDbContext>((services, options) => options.UseN
 builder.Services.AddApplicationSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<InventoryWorkflow>();
+builder.Services.AddScoped<PaymentWorkflow>();
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? (builder.Environment.IsDevelopment()
         ? ["http://127.0.0.1:5173", "http://localhost:5173"]

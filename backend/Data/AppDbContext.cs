@@ -9,7 +9,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<InventoryDocument> Documents => Set<InventoryDocument>();
+    public DbSet<InventoryDocumentLine> DocumentLines => Set<InventoryDocumentLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AccountingPeriod> Periods => Set<AccountingPeriod>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -66,11 +68,33 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         document.Property(value => value.Vat).HasPrecision(18, 4);
         document.Property(value => value.Total).HasPrecision(18, 4);
 
+        var line = modelBuilder.Entity<InventoryDocumentLine>();
+        line.ToTable("document_lines", "erp");
+        line.HasKey(value => new { value.DocumentId, value.LineNumber });
+        line.Property(value => value.LineNumber).ValueGeneratedNever();
+        line.HasOne<InventoryDocument>().WithMany(value => value.Lines)
+            .HasForeignKey(value => value.DocumentId).OnDelete(DeleteBehavior.Restrict);
+        line.HasOne<Product>().WithMany().HasForeignKey(value => value.ProductId).OnDelete(DeleteBehavior.Restrict);
+        line.HasIndex(value => new { value.DocumentId, value.ProductId }).IsUnique();
+        line.HasIndex(value => value.ProductId);
+        line.Property(value => value.Sku).HasMaxLength(50);
+        line.Property(value => value.Name).HasMaxLength(150);
+        line.Property(value => value.Quantity).HasPrecision(18, 4);
+        line.Property(value => value.UnitPrice).HasPrecision(18, 4);
+        line.Property(value => value.Amount).HasPrecision(18, 4);
+
         var movement = modelBuilder.Entity<StockMovement>();
         movement.ToTable("stock_movements", "erp");
         movement.Property(value => value.Quantity).HasPrecision(18, 4);
         movement.Property(value => value.UnitCost).HasPrecision(18, 4);
         movement.Property(value => value.Value).HasPrecision(18, 4);
+
+        var payment = modelBuilder.Entity<Payment>();
+        payment.ToTable("payments", "erp");
+        payment.Property(value => value.Amount).HasPrecision(18, 4);
+        payment.HasOne<InventoryDocument>().WithMany().HasForeignKey(value => value.DocumentId).OnDelete(DeleteBehavior.Restrict);
+        payment.HasIndex(value => value.RequestId).IsUnique();
+        payment.HasIndex(value => value.DocumentId);
 
         modelBuilder.Entity<AccountingPeriod>().ToTable("periods", "erp");
     }

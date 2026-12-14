@@ -154,18 +154,18 @@ CREATE TABLE erp.periods (
 INSERT INTO erp.accounts ("Code","Name","Category") VALUES
 ('1000','Arka','asset'),
 ('1010','Banka','asset'),
-('1100','Llogari të arkëtueshme — klientët','asset'),
+('1100',U&'Llogari t\00EB ark\00EBtueshme \2014 klient\00EBt','asset'),
 ('1200','Inventari i mallrave','asset'),
 ('1300','TVSH e zbritshme','asset'),
-('2000','Llogari të pagueshme — furnitorët','liability'),
+('2000',U&'Llogari t\00EB pagueshme \2014 furnitor\00EBt','liability'),
 ('2100','TVSH e pagueshme','liability'),
 ('3000','Kapitali','equity'),
 ('3100','Fitimi i bartur','equity'),
-('4000','Të ardhurat nga shitja','revenue'),
-('5000','Kostoja e mallrave të shitura','expense'),
+('4000',U&'T\00EB ardhurat nga shitja','revenue'),
+('5000',U&'Kostoja e mallrave t\00EB shitura','expense'),
 ('5100','Qiraja','expense'),
-('5200','Energjia dhe shërbimet','expense'),
-('5300','Shpenzime të tjera operative','expense');
+('5200',U&'Energjia dhe sh\00EBrbimet','expense'),
+('5300',U&'Shpenzime t\00EB tjera operative','expense');
 
 -- Deferred check sees the entire entry
 -- after all its lines have been inserted.

@@ -186,6 +186,134 @@ public sealed class InventoryTests(RoleFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, stock.StatusCode);
     }
 
+    [IntegrationFact]
+    public async Task Relational_lines_preserve_order_and_historical_prices_after_catalog_changes()
+    {
+        var first = await NewProduct(15m);
+        var second = await NewProduct(3m);
+        var customer = await NewCustomer();
+        var order = await Create(fixture.Admin, Request("sale", customer.Id, TestDate,
+            new NewInventoryLine(second.Id, 2, null), new NewInventoryLine(first.Id, 1, null)));
+        using var update = await Send(fixture.Admin, HttpMethod.Put, $"/api/products/{second.Id}",
+            new { name = "Emër i ri", sku = second.Sku, salePrice = 99m, active = true });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var loaded = (await fixture.Admin.GetFromJsonAsync<InventoryDocumentView>($"/api/documents/{order.Id}"))!;
+        Assert.Equal(new[] { second.Id, first.Id }, loaded.Lines.Select(line => line.ProductId));
+        Assert.Equal(second.Name, loaded.Lines[0].Name);
+        Assert.Equal(3m, loaded.Lines[0].UnitPrice);
+        Assert.Equal(21m, loaded.Total);
+        await using var connection = new NpgsqlConnection(fixture.Connection);
+        await connection.OpenAsync();
+        await using var check = new NpgsqlCommand("""
+            SELECT count(*) FROM erp.document_lines WHERE "DocumentId" = @id
+            """, connection);
+        check.Parameters.AddWithValue("id", order.Id);
+        Assert.Equal(2L, await check.ExecuteScalarAsync());
+    }
+
+    [IntegrationFact]
+    public async Task Payments_settle_documents_and_reverse_without_editing_posted_journals()
+    {
+        var product = await NewProduct(150m);
+        var supplier = await NewSupplier();
+        var customer = await NewCustomer();
+        var purchase = await Create(fixture.Admin, Request("purchase", supplier.Id, TestDate, new NewInventoryLine(product.Id, 1, 100)));
+        await ConfirmAndPost(fixture.Admin, fixture.Admin, purchase.Id);
+        var sale = await Create(fixture.Admin, Request("sale", customer.Id, TestDate, new NewInventoryLine(product.Id, 1, null)));
+        using var reserve = await Act(fixture.Admin, sale.Id, "reserve");
+        Assert.Equal(HttpStatusCode.OK, reserve.StatusCode);
+        await ConfirmAndPost(fixture.Admin, fixture.Admin, sale.Id);
+
+        var receipt = new { requestId = Guid.NewGuid(), documentId = sale.Id, date = TestDate, amount = 40m, method = "bank", reference = "Receipt" };
+        using var received = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt);
+        Assert.Equal(HttpStatusCode.Created, received.StatusCode);
+        var receiptPayment = (await received.Content.ReadFromJsonAsync<Payment>())!;
+        using var replay = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(receiptPayment.Id, (await replay.Content.ReadFromJsonAsync<Payment>())!.Id);
+        using var changed = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt with { amount = 41m });
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        using var supplierPayment = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt with
+        { requestId = Guid.NewGuid(), documentId = purchase.Id, amount = 30m, reference = "Supplier payment" });
+        Assert.Equal(HttpStatusCode.Created, supplierPayment.StatusCode);
+        var paid = (await supplierPayment.Content.ReadFromJsonAsync<Payment>())!;
+        using var excessive = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt with { requestId = Guid.NewGuid(), amount = 111m });
+        Assert.Equal(HttpStatusCode.Conflict, excessive.StatusCode);
+        using var fraction = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt with { requestId = Guid.NewGuid(), amount = 1.001m });
+        Assert.Equal(HttpStatusCode.BadRequest, fraction.StatusCode);
+
+        var sales = (await fixture.Admin.GetFromJsonAsync<PaymentDocument[]>("/api/payments/documents?kind=sale"))!;
+        Assert.Equal(110m, sales.Single(d => d.Id == sale.Id).Balance);
+        var purchases = (await fixture.Admin.GetFromJsonAsync<PaymentDocument[]>("/api/payments/documents?kind=purchase"))!;
+        Assert.Equal(70m, purchases.Single(d => d.Id == purchase.Id).Balance);
+        Assert.Equal(0m, (await ReadProduct(product.Id)).StockValue);
+        await using var db = new NpgsqlConnection(fixture.Connection);
+        await db.OpenAsync();
+        await using (var command = new NpgsqlCommand("""
+            SELECT a."Code", sum(l."Debit" - l."Credit")
+            FROM erp.journal_lines l JOIN erp.accounts a ON a."Id" = l."AccountId"
+            JOIN erp.journals j ON j."Id" = l."JournalEntryId"
+            WHERE j."Source" = ANY(@sources) GROUP BY a."Code"
+            """, db))
+        {
+            command.Parameters.AddWithValue("sources", new[] { $"document:{purchase.Id}", $"document:{sale.Id}", $"payment:{receiptPayment.Id}", $"payment:{paid.Id}" });
+            await using var reader = await command.ExecuteReaderAsync();
+            var totals = new Dictionary<string, decimal>();
+            while (await reader.ReadAsync()) totals.Add(reader.GetString(0), reader.GetDecimal(1));
+            Assert.Equal(10m, totals["1010"]);
+            Assert.Equal(110m, totals["1100"]);
+            Assert.Equal(-70m, totals["2000"]);
+            Assert.Equal(0m, totals["1200"]);
+            Assert.Equal(-150m, totals["4000"]);
+            Assert.Equal(100m, totals["5000"]);
+        }
+        var warehouseAccount = await fixture.NewUser(AppRoles.Warehouse);
+        using var warehouse = await fixture.Login(warehouseAccount.UserName);
+        using var forbidden = await warehouse.GetAsync("/api/payments/documents?kind=sale");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var denied = await Send(warehouse, HttpMethod.Post, "/api/payments", receipt with { requestId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var reversed = await Send(fixture.Admin, HttpMethod.Post, $"/api/payments/{receiptPayment.Id}/reverse", new { date = TestDate });
+        Assert.Equal(HttpStatusCode.OK, reversed.StatusCode);
+        Assert.True((await reversed.Content.ReadFromJsonAsync<Payment>())!.Reversed);
+        using var reversedAgain = await Send(fixture.Admin, HttpMethod.Post, $"/api/payments/{receiptPayment.Id}/reverse", new { date = TestDate });
+        Assert.Equal(HttpStatusCode.OK, reversedAgain.StatusCode);
+        var after = (await fixture.Admin.GetFromJsonAsync<PaymentDocument[]>("/api/payments/documents?kind=sale"))!;
+        Assert.Equal(150m, after.Single(d => d.Id == sale.Id).Balance);
+        await using var reversalCheck = new NpgsqlCommand("""
+            SELECT count(*) FROM erp.journals WHERE "Source" = @source AND "Sealed"
+            """, db);
+        reversalCheck.Parameters.AddWithValue("source", $"payment-reversal:{receiptPayment.Id}");
+        Assert.Equal(1L, await reversalCheck.ExecuteScalarAsync());
+        using var finalPayment = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt with { requestId = Guid.NewGuid(), amount = 150m });
+        Assert.Equal(HttpStatusCode.Created, finalPayment.StatusCode);
+        var settled = (await fixture.Admin.GetFromJsonAsync<PaymentDocument[]>("/api/payments/documents?kind=sale"))!;
+        Assert.Equal(0m, settled.Single(d => d.Id == sale.Id).Balance);
+        var draft = await Create(fixture.Admin, Request("sale", customer.Id, TestDate, new NewInventoryLine(product.Id, 1, null)));
+        using var invalidDocument = await Send(fixture.Admin, HttpMethod.Post, "/api/payments", receipt with { requestId = Guid.NewGuid(), documentId = draft.Id });
+        Assert.Equal(HttpStatusCode.Conflict, invalidDocument.StatusCode);
+    }
+
+    [IntegrationFact]
+    public async Task Concurrent_payments_cannot_exceed_document_balance()
+    {
+        var product = await NewProduct(10m);
+        var supplier = await NewSupplier();
+        var purchase = await Create(fixture.Admin, Request("purchase", supplier.Id, TestDate, new NewInventoryLine(product.Id, 1, 100)));
+        await ConfirmAndPost(fixture.Admin, fixture.Admin, purchase.Id);
+        var payment = new { requestId = Guid.NewGuid(), documentId = purchase.Id, date = TestDate, amount = 60m, method = "cash", reference = "Concurrent" };
+        var results = await Task.WhenAll(
+            Send(fixture.Admin, HttpMethod.Post, "/api/payments", payment),
+            Send(fixture.Admin, HttpMethod.Post, "/api/payments", payment with { requestId = Guid.NewGuid() }));
+        using var first = results[0];
+        using var second = results[1];
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
+        var history = (await fixture.Admin.GetFromJsonAsync<Payment[]>($"/api/payments/document/{purchase.Id}"))!;
+        Assert.Single(history);
+        Assert.Equal(60m, history[0].Amount);
+    }
+
     private static object Request(string kind, int partyId, string date, params NewInventoryLine[] lines) =>
         new { kind, partyId, date, dueDate = date, reference = $"Test {Guid.NewGuid():N}", requestId = Guid.NewGuid(), lines };
 
