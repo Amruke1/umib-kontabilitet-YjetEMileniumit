@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import Icon from '../Icon'
 import { getSetupStatus, login, register, setupAdministrator } from '../api/auth'
 import type { UserAccount } from '../types/User'
 
@@ -63,13 +62,10 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
   return <main className="auth-shell">
     <aside className="auth-intro" aria-label="Mini ERP">
       <div className="brand"><span className="brand-mark" aria-hidden="true">m.</span><span>mini<span className="brand-light">erp</span><small>YJET E MILENIUMIT</small></span></div>
-      <div className="auth-story"><span className="auth-overline">MË PAK RRËMUJË. MË SHUMË QARTËSI.</span><h2>I gjithë biznesi.<br /><em>Në një hapësirë.</em></h2><p>Klientët, shitjet dhe magazina, të organizuara për ditën tuaj të punës.</p>
-        <div className="auth-art" aria-hidden="true"><div className="auth-art-card auth-art-purple"><Icon name="orders" /><span>Shitjet</span><i /><i /></div><div className="auth-art-card auth-art-white"><Icon name="customers" /><span>Klientët</span><div className="art-avatars"><b>AK</b><b>EB</b><b>+</b></div></div><div className="auth-art-card auth-art-lilac"><Icon name="stock" /><span>Magazina</span><div className="art-bars"><i /><i /><i /><i /><i /></div></div></div>
-      </div><p className="auth-intro-footer">miniERP · Yjet e Mileniumit</p>
+      <div><h2>Blerjet, shitjet dhe stoku.</h2><p>Hyni për të hapur modulet e rolit tuaj.</p></div>
     </aside>
     <section className="auth-card" aria-labelledby="login-heading">
-      <p className="auth-kicker">{setup ? 'FILLONI KËTU' : signup ? 'NJË FILLIM I RI' : 'MIRË SE U KTHYET'}</p>
-      <h1 id="login-heading">{setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyni në llogari'}</h1>
+      <h1 id="login-heading">{setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyr në Mini ERP'}</h1>
       <p>{setup ? 'Konfiguroni llogarinë e parë. Më pas mund të krijoni llogaritë e stafit.' : signup ? 'Regjistrohuni për testim. Llogaria juaj do të ketë rolin Shitës.' : setupStatus?.registrationAvailable ? 'Hyni në llogarinë tuaj ose krijoni një të re për testim.' : 'Përdorni llogarinë që ju ka krijuar administratori.'}</p>
       {checking && <p role="status">Duke kontrolluar lidhjen dhe konfigurimin…</p>}
       {connectionError && <div className="message error" role="alert"><p>{connectionError}</p><button type="button" className="text-button" disabled={checking} onClick={() => { setChecking(true); setAttempt(value => value + 1) }}>Provo përsëri</button></div>}
@@ -86,7 +82,7 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
           {setup && <label>Kodi privat i konfigurimit<input name="setupToken" required type="password" maxLength={256} value={setupToken} onChange={event => setSetupToken(event.target.value)} autoComplete="off" disabled={saving} /></label>}
         </>}
         {error && <p className="message error" role="alert">{error}</p>}
-        <button className="auth-submit" disabled={saving || checking || !!connectionError || (!setup && !!setupStatus?.required)}>{saving ? 'Ju lutem prisni…' : setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyr' }<Icon name="arrow" /></button>
+        <button disabled={saving || checking || !!connectionError || (!setup && !!setupStatus?.required)}>{saving ? 'Ju lutem prisni…' : setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyr'}</button>
       </form>
       {setupStatus?.required && (setupStatus.available
         ? <button className="text-button auth-link" disabled={saving} onClick={switchMode}>{setup ? 'Kthehu te hyrja' : 'Konfiguro administratorin e parë'}</button>

@@ -5,9 +5,11 @@ import { roleLabels } from '../types/User'
 import type { UserAccount } from '../types/User'
 import Password from './Password'
 
-export default function Profile({ user, onUpdated, onAddStaff }: {
+export default function Profile({ user, onUpdated, onAddStaff, onSignOut, signingOut }: {
   user: UserAccount
   onUpdated: (user: UserAccount) => void
+  onSignOut: () => void
+  signingOut: boolean
   onAddStaff: () => void
 }) {
   const [displayName, setDisplayName] = useState(user.displayName)
@@ -47,5 +49,9 @@ export default function Profile({ user, onUpdated, onAddStaff }: {
       {success && <p className="message success" role="status">Profili u përditësua me sukses.</p>}
     </form>
     <Password />
+    <section className="profile-signout" aria-labelledby="signout-heading">
+      <div><h2 id="signout-heading">Dil nga llogaria</h2><p>Përfundo sesionin në këtë pajisje.</p></div>
+      <button className="danger" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Duke dalë…' : 'Dil'}</button>
+    </section>
   </>
 }
