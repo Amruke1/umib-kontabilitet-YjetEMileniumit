@@ -45,7 +45,7 @@ export default function Profile({ user, onUpdated, onAddStaff, onSignOut, signin
       <h2>Të dhënat personale</h2>
       <div className="form-fields">
         <label>Emri i plotë<input name="displayName" required maxLength={100} autoComplete="name" value={displayName} onChange={event => { setDisplayName(event.target.value); setSuccess(false) }} disabled={saving} /></label>
-        <label>Emri i përdoruesit<input value={user.userName} readOnly autoComplete="username" /><small>Identifikuesi që përdorni për hyrje.</small></label>
+        <label>{user.userName.includes('@') ? 'Email' : 'Emri i përdoruesit'}<input value={user.userName} readOnly autoComplete="username" /><small>Identifikuesi që përdorni për hyrje.</small></label>
         <label>Roli<input value={roleLabels[user.role]} readOnly /><small>Lejet menaxhohen nga administratori.</small></label>
       </div>
       <button disabled={saving || displayName.trim() === user.displayName}>{saving ? 'Duke ruajtur…' : 'Ruaj profilin'}</button>

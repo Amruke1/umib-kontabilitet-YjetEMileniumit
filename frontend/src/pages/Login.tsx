@@ -55,7 +55,7 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
       setPassword(''); setConfirmation(''); setSetupToken('')
       onAuthenticated(user)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Hyrja dështoi.')
+      setError(reason instanceof Error ? reason.message.replace('Emri i përdoruesit ose', 'Emaili ose') : 'Hyrja dështoi.')
     } finally { setSaving(false) }
   }
 
@@ -71,7 +71,7 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
       {connectionError && <div className="message error" role="alert"><p>{connectionError}</p><button type="button" className="text-button" disabled={checking} onClick={() => { setChecking(true); setAttempt(value => value + 1) }}>Provo përsëri</button></div>}
       <form onSubmit={submit} className="auth-form">
         {(setup || signup) && <label>Emri i plotë<input name="displayName" required pattern=".*\S.*" maxLength={100} value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="name" disabled={saving} /></label>}
-        <label>Emri i përdoruesit<input name="username" required pattern=".*\S.*" minLength={setup || signup ? 3 : undefined} maxLength={100} value={userName} onChange={event => setUserName(event.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} disabled={saving} /></label>
+        <label>Email<input name="username" type={setup || signup ? 'email' : 'text'} inputMode="email" placeholder="emri@shembull.com" required pattern=".*\S.*" minLength={setup || signup ? 3 : undefined} maxLength={100} value={userName} onChange={event => setUserName(event.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} disabled={saving} /></label>
         <div className="password-field">
           <label>Fjalëkalimi<input name="password" required type={showPassword ? 'text' : 'password'} minLength={setup || signup ? 12 : undefined} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} autoComplete={setup || signup ? 'new-password' : 'current-password'} disabled={saving} /></label>
           <button type="button" className="secondary" disabled={saving} aria-label={showPassword ? 'Fshih fjalëkalimin' : 'Shfaq fjalëkalimin'} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Fshih' : 'Shfaq'}</button>

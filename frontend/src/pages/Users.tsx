@@ -62,7 +62,7 @@ export default function Users({ currentUser }: { currentUser: UserAccount }) {
       <h2>{editing === null ? 'Shto përdorues' : `Ndrysho ${userName}`}</h2>
       <div className="form-fields">
         <label>Emri i plotë<input name="displayName" required maxLength={100} value={displayName} onChange={event => setDisplayName(event.target.value)} disabled={saving} autoComplete="off" /></label>
-        <label>Emri i përdoruesit<input required minLength={3} maxLength={100} value={userName} onChange={event => setUserName(event.target.value)} disabled={saving || editing !== null} autoComplete="off" /></label>
+        <label>{editing !== null && !userName.includes('@') ? 'Emri i përdoruesit' : 'Email'}<input type={editing === null ? 'email' : 'text'} placeholder="emri@shembull.com" required minLength={3} maxLength={100} value={userName} onChange={event => setUserName(event.target.value)} disabled={saving || editing !== null} autoComplete="off" /></label>
         <label>Roli<select value={role} onChange={event => setRole(event.target.value as Role)} disabled={saving}>{Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {editing === null && <label>Fjalëkalimi fillestar<input required type="password" minLength={12} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} disabled={saving} autoComplete="new-password" /><small>Të paktën 12 karaktere.</small></label>}
       </div>
