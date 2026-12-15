@@ -1,9 +1,11 @@
+import Landing from './Landing'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getSetupStatus, login, register, setupAdministrator } from '../api/auth'
 import type { UserAccount } from '../types/User'
 
 export default function Login({ onAuthenticated }: { onAuthenticated: (user: UserAccount) => void }) {
+  const [home, setHome] = useState(true)
   const [userName, setUserName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -59,12 +61,18 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
     } finally { setSaving(false) }
   }
 
+  if (home) return <Landing register={!!setupStatus?.registrationAvailable && !setupStatus.required && !connectionError}
+    enter={create => { setSignup(create); setHome(false); window.scrollTo(0, 0) }} />
+
   return <main className="auth-shell">
     <aside className="auth-intro" aria-label="Mini ERP">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">m.</span><span>mini<span className="brand-light">erp</span><small>YJET E MILENIUMIT</small></span></div>
+      <img className="erp-star" src="/star.svg" alt="Mini ERP" />
       <div><h2>Blerjet, shitjet dhe stoku.</h2><p>Hyni për të hapur modulet e rolit tuaj.</p></div>
     </aside>
     <section className="auth-card" aria-labelledby="login-heading">
+      <button className="text-button back-home" disabled={saving} onClick={() => {
+        setPassword(''); setConfirmation(''); setSetupToken(''); setError(''); setShowPassword(false); setHome(true)
+      }}>&larr; Faqja kryesore</button>
       <h1 id="login-heading">{setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyr në Mini ERP'}</h1>
       <p>{setup ? 'Konfiguroni llogarinë e parë. Më pas mund të krijoni llogaritë e stafit.' : signup ? 'Regjistrohuni për testim. Llogaria juaj do të ketë rolin Shitës.' : setupStatus?.registrationAvailable ? 'Hyni në llogarinë tuaj ose krijoni një të re për testim.' : 'Përdorni llogarinë që ju ka krijuar administratori.'}</p>
       {checking && <p role="status">Duke kontrolluar lidhjen dhe konfigurimin…</p>}

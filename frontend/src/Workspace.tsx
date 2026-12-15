@@ -1,3 +1,4 @@
+import Logo from './Logo'
 import { useEffect, useState } from 'react'
 import Customers from './pages/Customers'
 import { getCustomers } from './api/customers'
@@ -87,7 +88,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
   }
 
   if (user.role === 'Administrator' && (business === undefined || business === null)) {
-    return <div className="business-onboarding"><header><strong>miniERP</strong><button className="text-button" onClick={signOut} disabled={signingOut}>Dil</button></header><main>
+    return <div className="business-onboarding"><header><Logo /><button className="text-button" onClick={signOut} disabled={signingOut}>Dil</button></header><main>
       {accountError && <p className="message error" role="alert">{accountError}</p>}
       {businessError ? <div className="message error" role="alert">{businessError}<button onClick={() => setBusinessAttempt(value => value + 1)}>Provo përsëri</button></div>
         : business === undefined ? <p role="status">Duke ngarkuar biznesin…</p>
@@ -98,7 +99,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
   return <div className="app-shell">
     <a className="skip-link" href="#workspace">Kalo te përmbajtja</a>
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">m.</span><span>mini<span className="brand-light">erp</span><small>YJET E MILENIUMIT</small></span></div>
+      <Logo />
       <p className="nav-label">{business?.name ?? 'Modulet'}</p>
       <nav aria-label="Navigimi kryesor">{visiblePages.map(item => (
         <button key={item.page} className={`nav-item ${page === item.page ? 'active' : ''}`} onClick={() => navigate(item.page)} aria-current={page === item.page ? 'page' : undefined}>
