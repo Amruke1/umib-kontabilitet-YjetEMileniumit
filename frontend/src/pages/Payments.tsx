@@ -1,3 +1,4 @@
+import { NumericInput } from '../NumericInput'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest } from '../api/http'
@@ -112,7 +113,7 @@ export default function Payments() {
           <fieldset disabled={busy || loading}>
             <div className="inventory-fields">
               <label>Data e pagesës / kundërregjistrimit<input type="date" required min={d.date} value={date} onChange={e => setDate(e.target.value)} /></label>
-              <label>Shuma (€)<input type="number" required min="0.01" max={d.balance} step="0.01" value={amount} disabled={d.balance <= 0} onChange={e => setAmount(e.target.value)} /></label>
+              <label>Shuma (€)<NumericInput type="number" required min="0.01" max={d.balance} step="0.01" value={amount} disabled={d.balance <= 0} onChange={e => setAmount(e.target.value)} /></label>
               <label>Metoda<select value={method} onChange={e => setMethod(e.target.value as 'bank' | 'cash')}><option value="bank">Bankë</option><option value="cash">Arkë</option></select></label>
               <label>Referenca<input required maxLength={100} value={reference} onChange={e => setReference(e.target.value)} /></label>
             </div>

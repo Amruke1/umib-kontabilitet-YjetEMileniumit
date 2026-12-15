@@ -1,3 +1,4 @@
+import { NumericInput } from '../NumericInput'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { saveBusiness } from '../api/business'
@@ -42,11 +43,11 @@ export default function Business({ profile, onSaved, onboarding = false }: {
       <div className="form-fields">
         {(!onboarding || step === 0) && <>
           <label>Emri i biznesit<input name="businessName" required maxLength={150} autoComplete="organization" value={input.name} onChange={event => set('name', event.target.value)} disabled={saving} /></label>
-          <label>Numri i regjistrimit (opsional)<input maxLength={50} value={input.registrationNumber ?? ''} onChange={event => set('registrationNumber', event.target.value)} disabled={saving} /></label>
+          <label>Numri i regjistrimit (opsional)<NumericInput type="digits" maxLength={50} value={input.registrationNumber ?? ''} onChange={event => set('registrationNumber', event.target.value)} disabled={saving} /></label>
         </>}
         {(!onboarding || step === 1) && <>
           <label>Email i biznesit (opsional)<input type="email" maxLength={254} autoComplete="email" value={input.email ?? ''} onChange={event => set('email', event.target.value)} disabled={saving} /></label>
-          <label>Telefoni (opsional)<input type="tel" maxLength={30} autoComplete="tel" value={input.phone ?? ''} onChange={event => set('phone', event.target.value)} disabled={saving} /></label>
+          <label>Telefoni (opsional)<NumericInput type="tel" maxLength={30} autoComplete="tel" value={input.phone ?? ''} onChange={event => set('phone', event.target.value)} disabled={saving} /></label>
           <label>Adresa (opsionale)<input maxLength={300} autoComplete="street-address" value={input.address ?? ''} onChange={event => set('address', event.target.value)} disabled={saving} /></label>
         </>}
         {(!onboarding || step === 2) && <label>Valuta<input value="EUR (€)" readOnly /></label>}

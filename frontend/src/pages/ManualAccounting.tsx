@@ -1,3 +1,4 @@
+import { NumericInput } from '../NumericInput'
 import { useState } from 'react'
 import { apiRequest } from '../api/http'
 
@@ -57,7 +58,7 @@ export default function ManualAccounting() {
           {lines.map((l, i) => <fieldset key={i}><legend>Rreshti {i + 1}</legend><div className="inventory-fields">
             <label>Llogaria<select required value={l.code} onChange={e => change(i, { code: e.target.value })}><option value="">Zgjidh llogarinë</option>{accounts.map(([code, name]) => <option key={code} value={code}>{code} – {name}</option>)}</select></label>
             <label>Debiti / krediti<select value={l.side} onChange={e => change(i, { side: e.target.value as Line['side'] })}><option value="debit">Debit</option><option value="credit">Kredit</option></select></label>
-            <label>Shuma (€)<input type="number" min="0.01" max="9999999999" step="0.01" required value={l.amount} onChange={e => change(i, { amount: e.target.value })} /></label>
+            <label>Shuma (€)<NumericInput type="number" min="0.01" max="9999999999" step="0.01" required value={l.amount} onChange={e => change(i, { amount: e.target.value })} /></label>
             {lines.length > 2 && <button type="button" className="secondary" onClick={() => setLines(old => old.filter((_, j) => j !== i))}>Hiq rreshtin</button>}
           </div></fieldset>)}
           <div className="stats-grid">{[['Debit', debit], ['Kredit', credit], ['Diferenca', debit - credit]].map(([label, amount]) => <article key={label} className="stat-card"><p>{label}</p><strong>{euro(Number(amount))}</strong></article>)}</div>
@@ -67,7 +68,7 @@ export default function ManualAccounting() {
       <p>Pas një gabimi lidhjeje, kontrolloni ditarin. Riprovimi i së njëjtës kërkesë nuk krijon një postim të dytë.</p>
     </section>
     <section className="panel inventory-document" style={{ marginTop: 16 }}><h2>Kundërregjistrim manual</h2><p>Shkruani ID-në e një ditari manual të postuar. Regjistrimi origjinal nuk fshihet. Për pagesat përdorni modulin Pagesat.</p>
-      <form onSubmit={e => { e.preventDefault(); void reverse() }}><fieldset disabled={busy}><div className="inventory-fields"><label>ID e ditarit<input required type="number" min="1" step="1" value={reverseId} onChange={e => setReverseId(e.target.value)} /></label><label>Data<input required type="date" value={reverseDate} onChange={e => setReverseDate(e.target.value)} /></label></div><div className="inventory-actions"><button disabled={busy}>Kundërregjistro</button></div></fieldset></form>
+      <form onSubmit={e => { e.preventDefault(); void reverse() }}><fieldset disabled={busy}><div className="inventory-fields"><label>ID e ditarit<NumericInput required type="number" min="1" step="1" value={reverseId} onChange={e => setReverseId(e.target.value)} /></label><label>Data<input required type="date" value={reverseDate} onChange={e => setReverseDate(e.target.value)} /></label></div><div className="inventory-actions"><button disabled={busy}>Kundërregjistro</button></div></fieldset></form>
     </section>
   </>
 }

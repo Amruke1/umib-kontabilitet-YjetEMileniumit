@@ -1,3 +1,4 @@
+import { NumericInput } from '../NumericInput'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getCatalog, saveCatalogEntry } from '../api/catalog'
@@ -102,10 +103,10 @@ export default function Catalog({ kind, role }: { kind: CatalogKind; role: Role 
         <label>Emri<input ref={nameField} required maxLength={150} value={form.name} onChange={event => setField('name', event.target.value)} disabled={saving} /></label>
         {isProducts ? <>
           <label>SKU<input required maxLength={50} value={form.sku} onChange={event => setField('sku', event.target.value)} disabled={saving} /></label>
-          <label>Çmimi i shitjes (EUR)<input required type="number" min="0.0001" max="9999999999.9999" step="0.0001" value={form.salePrice} onChange={event => setField('salePrice', event.target.value)} disabled={saving} /></label>
+          <label>Çmimi i shitjes (EUR)<NumericInput required type="number" min="0.0001" max="9999999999.9999" step="0.0001" value={form.salePrice} onChange={event => setField('salePrice', event.target.value)} disabled={saving} /></label>
         </> : <>
           <label>Email<input type="email" maxLength={254} value={form.email} onChange={event => setField('email', event.target.value)} disabled={saving} /></label>
-          <label>Telefoni<input type="tel" maxLength={30} value={form.phone} onChange={event => setField('phone', event.target.value)} disabled={saving} /></label>
+          <label>Telefoni<NumericInput type="tel" maxLength={30} value={form.phone} onChange={event => setField('phone', event.target.value)} disabled={saving} /></label>
         </>}
       </div>
       {editing !== null && <label className="checkbox-field"><input type="checkbox" checked={form.active} onChange={event => setField('active', event.target.checked)} disabled={saving} />Aktiv</label>}

@@ -1,3 +1,4 @@
+import { NumericInput } from '../NumericInput'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getCatalog } from '../api/catalog'
@@ -161,8 +162,8 @@ export default function InventoryDocuments({ kind, role }: { kind: DocumentKind;
                 {product.name} · {product.sku}{!purchase && product.salePrice !== undefined ? ` · ${money.format(product.salePrice)}` : ''}
               </option>)}
             </select></label>
-            <label>Sasia<input required type="number" min="0.0001" max="1000000" step="0.0001" value={line.quantity} onChange={event => updateLine(line.key, { quantity: event.target.value })} /></label>
-            {purchase && <label>Kosto/njësi (EUR)<input required type="number" min="0.0001" max="9999999999.9999" step="0.0001" value={line.unitPrice} onChange={event => updateLine(line.key, { unitPrice: event.target.value })} /></label>}
+            <label>Sasia<NumericInput required type="number" min="0.0001" max="1000000" step="0.0001" value={line.quantity} onChange={event => updateLine(line.key, { quantity: event.target.value })} /></label>
+            {purchase && <label>Kosto/njësi (EUR)<NumericInput required type="number" min="0.0001" max="9999999999.9999" step="0.0001" value={line.unitPrice} onChange={event => updateLine(line.key, { unitPrice: event.target.value })} /></label>}
             {lines.length > 1 && <button type="button" className="text-button" aria-label={`Hiq rreshtin ${index + 1}`} onClick={() => setLines(current => current.filter(item => item.key !== line.key))}>Hiq</button>}
           </div>
         </fieldset>)}

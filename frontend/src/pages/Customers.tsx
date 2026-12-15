@@ -1,3 +1,4 @@
+import { NumericInput } from '../NumericInput'
 import { useRef, useState } from 'react'
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { addCustomer, deleteCustomer, updateCustomer } from '../api/customers'
@@ -87,7 +88,7 @@ export default function Customers({ customers, setCustomers, loading, connected,
           <div className="form-fields">
             <label><span>Emri <span aria-hidden="true">*</span></span><input name="name" required maxLength={150} value={name} onChange={(event) => setName(event.target.value)} disabled={saving} autoComplete="name" /></label>
             <label>Email<input name="email" type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} disabled={saving} autoComplete="email" /></label>
-            <label>Telefoni<input name="phone" type="tel" maxLength={30} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={saving} autoComplete="tel" /></label>
+            <label>Telefoni<NumericInput name="phone" type="tel" maxLength={30} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={saving} autoComplete="tel" /></label>
           </div>
           <button type="submit" disabled={saving || loading || !connected}>{saving ? 'Duke ruajtur…' : editingId === null ? '+ Shto klientin' : 'Ruaj ndryshimet'}</button>
           {editingId !== null && <button className="secondary" type="button" disabled={saving} onClick={resetForm}>Anulo ndryshimin</button>}
