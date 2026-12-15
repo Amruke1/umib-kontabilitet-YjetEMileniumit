@@ -66,16 +66,16 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
   const pageTitle = pageTitles[page]
   const available = status === 'connected'
   const navigation: { page: keyof typeof pageTitles; icon: string; visible: boolean }[] = [
-    { page: 'overview', icon: '◫', visible: true },
-    { page: 'customers', icon: '♧', visible: canView },
-    { page: 'products', icon: '◇', visible: !!user },
-    { page: 'suppliers', icon: '▣', visible: canViewSuppliers },
-    { page: 'purchases', icon: '▧', visible: !!user && canViewPurchases },
-    { page: 'orders', icon: '▤', visible: !!user },
-    { page: 'stock', icon: '▦', visible: !!user },
-    { page: 'payments', icon: '€', visible: canViewSuppliers },
-    { page: 'accounting', icon: '▥', visible: canViewSuppliers },
-    { page: 'users', icon: '◉', visible: user?.role === 'Administrator' },
+    { page: 'overview', icon: 'layout', visible: true },
+    { page: 'customers', icon: 'user', visible: canView },
+    { page: 'products', icon: 'box', visible: !!user },
+    { page: 'suppliers', icon: 'delivery', visible: canViewSuppliers },
+    { page: 'purchases', icon: 'clipboard', visible: !!user && canViewPurchases },
+    { page: 'orders', icon: 'online-shopping', visible: !!user },
+    { page: 'stock', icon: 'warehouse', visible: !!user },
+    { page: 'payments', icon: 'wallet', visible: canViewSuppliers },
+    { page: 'accounting', icon: 'building', visible: canViewSuppliers },
+    { page: 'users', icon: 'user', visible: user?.role === 'Administrator' },
   ]
   const visiblePages = navigation.filter(item => item.visible)
   const shortcuts = user?.role === 'Warehouse' ? ['stock', 'purchases', 'orders']
@@ -102,7 +102,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
       <p className="nav-label">{business?.name ?? 'Modulet'}</p>
       <nav aria-label="Navigimi kryesor">{visiblePages.map(item => (
         <button key={item.page} className={`nav-item ${page === item.page ? 'active' : ''}`} onClick={() => navigate(item.page)} aria-current={page === item.page ? 'page' : undefined}>
-          <span aria-hidden="true">{item.icon}</span>{pageTitles[item.page]}
+          <span className="module-icon" aria-hidden="true" style={{ maskImage: `url(/icons/${item.icon}.webp)` }} />{pageTitles[item.page]}
           {item.page === 'customers' && <span className="nav-number">{available ? customers.length : '—'}</span>}
         </button>
       ))}</nav>
@@ -143,7 +143,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
           </section>}
           <div className={`overview-grid ${!canView ? 'single-column' : ''}`}>
             {canView && <section className="panel"><div className="panel-heading"><h2>Klientët e regjistruar</h2><button className="text-button" onClick={() => navigate('customers')}>Shiko të gjithë</button></div>
-              {!available ? <div className="empty">{status === 'loading' ? 'Duke ngarkuar kontaktet…' : 'Kontaktet nuk janë të qasshme.'}</div> : customers.length === 0 ? <div className="empty">Regjistri është bosh.</div> : <div className="contact-list">{customers.slice(0, 5).map(c => <div className="contact-row" key={c.id}><span className="contact-avatar" aria-hidden="true">{c.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</span><div><strong>{c.name}</strong><small>{c.email ?? c.phone ?? 'Pa të dhëna kontakti'}</small></div><span className="record-id">#{c.id}</span></div>)}</div>}
+              {!available ? <div className="empty">{status === 'loading' ? 'Duke ngarkuar kontaktet…' : 'Kontaktet nuk janë të qasshme.'}</div> : customers.length === 0 ? <div className="empty">Regjistri është bosh.</div> : <div className="contact-list">{customers.slice(0, 5).map(c => <div className="contact-row" key={c.id}><span className="contact-avatar" aria-hidden="true">{c.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</span><div><strong>{c.name}</strong><small>{c.email && <span className="contact-email-icon" aria-hidden="true" />}{c.email ?? c.phone ?? 'Pa të dhëna kontakti'}</small></div><span className="record-id">#{c.id}</span></div>)}</div>}
             </section>}
             <section className="flow-panel"><h2>Nga blerja te dorëzimi</h2><ol>
               <li><strong>Pranimi</strong><p>Magazina konfirmon sasitë para postimit të blerjes.</p></li>

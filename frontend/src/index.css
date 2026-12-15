@@ -62,7 +62,19 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
   padding: 8px 10px; background: transparent; color: #dddbee; font-weight: 550;
 }
-.nav-item > span:first-child { width: 20px; text-align: center; color: #bcafff; font-size: 1.07rem; }
+.module-icon, .contact-email-icon {
+  display: inline-block;
+  background-color: #c7aeff;
+  mask: center / contain no-repeat;
+}
+.module-icon { width: 20px; height: 20px; flex: none; }
+.contact-email-icon {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  vertical-align: middle;
+  mask-image: url(/icons/email.webp);
+}
 .nav-item:hover:not(:disabled) { background: #303047; }
 .nav-item.active, .nav-item.active:hover:not(:disabled) { background: #39325e; color: #fff; box-shadow: inset 3px 0 #bbacff; }
 .nav-number { margin-left: auto; color: #cbc2f9; font-size: .75rem; padding: 2px 7px; border: 1px solid #514872; border-radius: 6px; }
