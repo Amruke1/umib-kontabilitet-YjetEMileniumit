@@ -16,10 +16,10 @@ Një instalim i Mini ERP i përket vetëm një biznesi. Për çdo klient të ri 
 
 1. Hap adresën e instalimit. Pa përdorues ekzistues, shfaqet krijimi i administratorit të parë me kodin privat.
 2. Krijon llogarinë dhe hyn automatikisht. Në instalimet e klientëve, regjistrimi publik çaktivizohet me `Auth__AllowTesterRegistration=false`; administratori krijon stafin.
-3. Plotëson **Biznesi**: emri, numri i regjistrimit sipas nevojës, email, telefoni dhe adresa. Valuta është EUR.
-4. Hap **Shto staf**. Secili anëtar merr llogari individuale dhe një rol: Administrator, Shitës, Magazinier ose Kontabilist.
+3. Administratori e konfiguron biznesin vetëm herën e parë, në tre hapa. Vendos emrin dhe numrin opsional të regjistrimit, shton kontaktet dhe adresën, pastaj kontrollon të dhënat dhe valutën EUR. Zgjedh **Përfundo konfigurimin**.
+4. Nga ikona e profilit lart djathtas, administratori hap **Shto staf**. Secili anëtar merr llogari individuale dhe një rol: Administrator, Shitës, Magazinier ose Kontabilist.
 5. Shton furnitorët, produktet dhe klientët. Produktet fillojnë me stok zero; blerjet e postuara krijojnë stokun.
-6. Përdor **Profili im** për emrin dhe fjalëkalimin; **Dil** për përfundimin e sesionit.
+6. Te **Profili im**, secili mund të ndryshojë emrin dhe fjalëkalimin ose të zgjedhë **Dil**. Administratori mund të ndryshojë edhe të dhënat e biznesit aty. Biznesi nuk ka më modul të veçantë në menunë anësore.
 
 ## Testimi
 
