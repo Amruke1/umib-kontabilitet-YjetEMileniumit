@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using MiniERP.Controllers;
 using MiniERP.Models;
@@ -13,10 +14,10 @@ namespace MiniERP.Api.Tests;
 public sealed class RoleTests(RoleFixture fixture)
 {
     [IntegrationFact]
-    public async Task Tester_signup_is_optional_creates_only_salespeople_and_supports_login_and_logout()
+    public async Task Public_signup_is_optional_and_creates_an_administrator_in_an_empty_business()
     {
         var name = "signup-" + Guid.NewGuid().ToString("N");
-        var input = new { userName = name, displayName = "New tester", password = fixture.Password, role = AppRoles.Administrator };
+        var input = new { userName = name, displayName = "New owner", password = fixture.Password, role = AppRoles.Warehouse };
         using var closed = fixture.Factory.NewClient();
         using var disabled = await Send(closed, HttpMethod.Post, "/api/auth/register", input);
         Assert.Equal(HttpStatusCode.Forbidden, disabled.StatusCode);
@@ -29,10 +30,16 @@ public sealed class RoleTests(RoleFixture fixture)
         using var created = await Send(client, HttpMethod.Post, "/api/auth/register", input);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var account = (await created.Content.ReadFromJsonAsync<UserSummary>())!;
-        Assert.Equal(AppRoles.Salesperson, account.Role);
+        Assert.Equal(AppRoles.Administrator, account.Role);
         Assert.True(account.IsActive);
         Assert.Equal(account, await client.GetFromJsonAsync<UserSummary>("/api/auth/me"));
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/users")).StatusCode);
+        Assert.Equal(account, Assert.Single((await client.GetFromJsonAsync<UserSummary[]>("/api/users"))!));
+        Assert.Equal(JsonValueKind.Null, (await client.GetFromJsonAsync<JsonElement>("/api/business")).GetProperty("profile").ValueKind);
+        foreach (var endpoint in new[] { "/api/customers", "/api/products", "/api/suppliers", "/api/accounting/periods" })
+            Assert.Empty((await client.GetFromJsonAsync<JsonElement>(endpoint)).EnumerateArray());
+        var balances = await client.GetFromJsonAsync<JsonElement>("/api/accounting/trial-balance");
+        Assert.Equal(0m, balances.GetProperty("totalDebit").GetDecimal());
+        Assert.Equal(0m, balances.GetProperty("totalCredit").GetDecimal());
         using var logout = await Send(client, HttpMethod.Post, "/api/auth/logout");
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
@@ -40,6 +47,68 @@ public sealed class RoleTests(RoleFixture fixture)
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         using var duplicate = await Send(client, HttpMethod.Post, "/api/auth/register", input);
         Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+    }
+
+    [IntegrationFact]
+    public async Task Business_data_and_staff_are_isolated_between_admin_accounts()
+    {
+        using var open = new RoleFactory(fixture.Connection, fixture.BootstrapToken, allowTesterRegistration: true);
+        using var first = open.NewClient();
+        using var second = open.NewClient();
+        using var firstSignup = await Send(first, HttpMethod.Post, "/api/auth/register", new
+        {
+            userName = "first-" + Guid.NewGuid().ToString("N"), displayName = "First owner", password = fixture.Password
+        });
+        using var secondSignup = await Send(second, HttpMethod.Post, "/api/auth/register", new
+        {
+            userName = "second-" + Guid.NewGuid().ToString("N"), displayName = "Second owner", password = fixture.Password
+        });
+        Assert.Equal(HttpStatusCode.Created, firstSignup.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, secondSignup.StatusCode);
+
+        using var profile = await Send(first, HttpMethod.Put, "/api/business", new { name = "First business" });
+        using var added = await Send(first, HttpMethod.Post, "/api/customers", new { name = "Private customer" });
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var customer = (await added.Content.ReadFromJsonAsync<Customer>())!;
+        Assert.Equal(1, customer.Id);
+        Assert.Equal(customer.Id, Assert.Single((await first.GetFromJsonAsync<Customer[]>("/api/customers"))!).Id);
+        Assert.Empty((await second.GetFromJsonAsync<Customer[]>("/api/customers"))!);
+        Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync($"/api/customers/{customer.Id}")).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await second.GetFromJsonAsync<JsonElement>("/api/business")).GetProperty("profile").ValueKind);
+
+        var staffName = "staff-" + Guid.NewGuid().ToString("N");
+        using var staffCreated = await Send(first, HttpMethod.Post, "/api/users", new
+        {
+            userName = staffName, displayName = "Staff", password = fixture.Password, role = AppRoles.Salesperson
+        });
+        Assert.Equal(HttpStatusCode.Created, staffCreated.StatusCode);
+        var staff = (await staffCreated.Content.ReadFromJsonAsync<UserSummary>())!;
+        Assert.DoesNotContain((await second.GetFromJsonAsync<UserSummary[]>("/api/users"))!, user => user.Id == staff.Id);
+        Assert.DoesNotContain((await fixture.Admin.GetFromJsonAsync<UserSummary[]>("/api/users"))!, user => user.Id == staff.Id);
+        using var editOtherStaff = await Send(second, HttpMethod.Put, $"/api/users/{staff.Id}", new
+        {
+            displayName = "Other business", role = AppRoles.Administrator, isActive = true
+        });
+        Assert.Equal(HttpStatusCode.NotFound, editOtherStaff.StatusCode);
+        using var staffClient = open.NewClient();
+        using var signedIn = await Send(staffClient, HttpMethod.Post, "/api/auth/login", new { userName = staffName, password = fixture.Password });
+        Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+        Assert.Equal(customer.Id, Assert.Single((await staffClient.GetFromJsonAsync<Customer[]>("/api/customers"))!).Id);
+        var staffProfile = (await staffClient.GetFromJsonAsync<JsonElement>("/api/business")).GetProperty("profile");
+        Assert.Equal("First business", staffProfile.GetProperty("name").GetString());
+
+        using var capital = await Send(first, HttpMethod.Post, "/api/accounting/manual", new
+        {
+            requestId = Guid.NewGuid(), date = "2031-02-01", description = "Opening capital", lines = new[]
+            {
+                new { code = "1010", debit = 50m, credit = 0m },
+                new { code = "3000", debit = 0m, credit = 50m }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, capital.StatusCode);
+        Assert.Equal(50m, (await first.GetFromJsonAsync<JsonElement>("/api/accounting/trial-balance")).GetProperty("totalDebit").GetDecimal());
+        Assert.Equal(0m, (await second.GetFromJsonAsync<JsonElement>("/api/accounting/trial-balance")).GetProperty("totalDebit").GetDecimal());
     }
 
     [IntegrationFact]

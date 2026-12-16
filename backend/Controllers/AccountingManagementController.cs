@@ -27,7 +27,7 @@ public sealed class AccountingManagementController(AppDbContext db) : Controller
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             // Conflicts with the SHARE lock acquired before any posting snapshot.
-            await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE ROW EXCLUSIVE MODE", ct);
+            await db.ExecuteAsync($"LOCK TABLE erp.periods IN SHARE ROW EXCLUSIVE MODE", ct);
             var existing = await db.Periods.SingleOrDefaultAsync(p => p.Start == input.Start && p.End == input.End, ct);
             if (existing is not null) return Ok(existing);
             if (await db.Periods.AnyAsync(p => p.Start <= input.End && p.End >= input.Start, ct))
@@ -47,7 +47,7 @@ public sealed class AccountingManagementController(AppDbContext db) : Controller
     {
         if (input.Closed is null) return Problem(statusCode: 400, detail: "Zgjidhni statusin e periudhës.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE ROW EXCLUSIVE MODE", ct);
+        await db.ExecuteAsync($"LOCK TABLE erp.periods IN SHARE ROW EXCLUSIVE MODE", ct);
         var period = await db.Periods.SingleOrDefaultAsync(p => p.Id == id, ct);
         if (period is null) return NotFound();
         period.Closed = input.Closed.Value;
@@ -71,16 +71,16 @@ public sealed class LedgerController(AppDbContext db) : ControllerBase
         var start = from.Value;
         var end = to.Value;
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var account = await db.Database.SqlQuery<LedgerAccount>($"""
+        var account = await db.Query<LedgerAccount>($"""
             SELECT "Id", "Code", "Name", "Category" FROM erp.accounts WHERE "Code" = {code}
             """).SingleOrDefaultAsync(ct);
         if (account is null) return NotFound();
-        var opening = await db.Database.SqlQuery<decimal>($"""
+        var opening = await db.Query<decimal>($"""
             SELECT COALESCE(SUM(l."Debit" - l."Credit"), 0) AS "Value"
             FROM erp.journal_lines l JOIN erp.journals j ON j."Id" = l."JournalEntryId"
             WHERE l."AccountId" = {account.Id} AND j."Sealed" AND j."Date" < {start}
             """).SingleAsync(ct);
-        var rows = await db.Database.SqlQuery<LedgerMovement>($"""
+        var rows = await db.Query<LedgerMovement>($"""
             SELECT l."Id", j."Id" AS "JournalId", j."Date", j."Description", j."Source", l."Debit", l."Credit"
             FROM erp.journal_lines l JOIN erp.journals j ON j."Id" = l."JournalEntryId"
             WHERE l."AccountId" = {account.Id} AND j."Sealed" AND j."Date" >= {start} AND j."Date" <= {end}

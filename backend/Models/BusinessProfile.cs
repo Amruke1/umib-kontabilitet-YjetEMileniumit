@@ -1,9 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace MiniERP.Models;
 
-// One installation belongs to exactly one business. Client installations use separate databases.
 public sealed class BusinessProfile
 {
     public int Id { get; set; } = 1;
+    [JsonIgnore]
+    public Guid WorkspaceId { get; init; }
     public string Name { get; set; } = string.Empty;
     public string? RegistrationNumber { get; set; }
     public string? Email { get; set; }

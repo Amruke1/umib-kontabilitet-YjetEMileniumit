@@ -39,7 +39,7 @@ public sealed class ManualAccountingController(AppDbContext db) : ControllerBase
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE MODE", ct);
+            await db.ExecuteAsync($"LOCK TABLE erp.periods IN SHARE MODE", ct);
             var existing = await FindBySource(source, ct);
             if (existing is not null)
             {
@@ -52,7 +52,7 @@ public sealed class ManualAccountingController(AppDbContext db) : ControllerBase
             var id = await CreateHeader(input.Date, description, source, ct);
             foreach (var l in lines)
             {
-                var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                var inserted = await db.ExecuteAsync($"""
                     INSERT INTO erp.journal_lines ("JournalEntryId", "AccountId", "Debit", "Credit")
                     SELECT {id}, "Id", {l.Debit}, {l.Credit} FROM erp.accounts
                     WHERE "Code" = {l.Code} AND "Active"
@@ -73,8 +73,8 @@ public sealed class ManualAccountingController(AppDbContext db) : ControllerBase
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE MODE", ct);
-            var original = await db.Database.SqlQuery<ManualHeader>($"""
+            await db.ExecuteAsync($"LOCK TABLE erp.periods IN SHARE MODE", ct);
+            var original = await db.Query<ManualHeader>($"""
                 SELECT "Id", "Date", "Description", "Source" FROM erp.journals WHERE "Id" = {id} AND "Sealed"
                 """).SingleOrDefaultAsync(ct);
             if (original is null) return NotFound();
@@ -87,7 +87,7 @@ public sealed class ManualAccountingController(AppDbContext db) : ControllerBase
             if (input.Date < original.Date) return Problem(statusCode: 400, detail: "Data nuk mund të jetë para regjistrimit origjinal.");
             if (await Closed(input.Date, ct)) return Problem(statusCode: 409, detail: "Periudha kontabël është e mbyllur.");
             var reversalId = await CreateHeader(input.Date, $"Kundërregjistrim i ditarit #{id}", source, ct);
-            var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            var inserted = await db.ExecuteAsync($"""
                 INSERT INTO erp.journal_lines ("JournalEntryId", "AccountId", "Debit", "Credit")
                 SELECT {reversalId}, "AccountId", "Credit", "Debit" FROM erp.journal_lines WHERE "JournalEntryId" = {id}
                 """, ct);
@@ -102,20 +102,20 @@ public sealed class ManualAccountingController(AppDbContext db) : ControllerBase
     private static bool ValidMoney(decimal value) => value >= 0 && value <= 99_999_999_999_999.99m && decimal.Round(value, 2) == value;
     private static bool Concurrent(PostgresException ex) => ex.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation;
     private Task<bool> Closed(DateOnly date, CancellationToken ct) => db.Periods.AsNoTracking().AnyAsync(p => p.Closed && p.Start <= date && p.End >= date, ct);
-    private Task<ManualHeader?> FindBySource(string source, CancellationToken ct) => db.Database.SqlQuery<ManualHeader>($"""
+    private Task<ManualHeader?> FindBySource(string source, CancellationToken ct) => db.Query<ManualHeader>($"""
         SELECT "Id", "Date", "Description", "Source" FROM erp.journals WHERE "Source" = {source} AND "Sealed"
         """).SingleOrDefaultAsync(ct);
-    private Task<JournalDetailRow[]> Lines(int id, CancellationToken ct) => db.Database.SqlQuery<JournalDetailRow>($"""
+    private Task<JournalDetailRow[]> Lines(int id, CancellationToken ct) => db.Query<JournalDetailRow>($"""
         SELECT l."Id", a."Code", a."Name", l."Debit", l."Credit" FROM erp.journal_lines l
         JOIN erp.accounts a ON a."Id" = l."AccountId" WHERE l."JournalEntryId" = {id}
         """).ToArrayAsync(ct);
     private async Task<int> CreateHeader(DateOnly date, string description, string source, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.ExecuteAsync($"""
             INSERT INTO erp.journals ("Date", "Description", "Source", "CreatedBy", "CreatedAt")
             VALUES ({date}, {description}, {source}, {User.Identity!.Name!}, {DateTime.UtcNow})
             """, ct);
-        return await db.Database.SqlQuery<int>($"""SELECT "Id" AS "Value" FROM erp.journals WHERE "Source" = {source}""").SingleAsync(ct);
+        return await db.Query<int>($"""SELECT "Id" AS "Value" FROM erp.journals WHERE "Source" = {source}""").SingleAsync(ct);
     }
 }
 

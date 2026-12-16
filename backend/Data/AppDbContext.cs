@@ -1,10 +1,17 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using MiniERP.Models;
+using MiniERP.Security;
+using System.Runtime.CompilerServices;
 
 namespace MiniERP.Data;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpContextAccessor context) : DbContext(options)
 {
+    internal Guid WorkspaceId { get; } = WorkspaceClaims.GetWorkspaceId(context.HttpContext?.User);
+    private string ErpSchema => WorkspaceId == Guid.Empty ? "erp" : WorkspaceProvisioner.SchemaName(WorkspaceId);
+    private string CustomersSchema => WorkspaceId == Guid.Empty ? "public" : ErpSchema;
+
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
@@ -18,7 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     {
         var customer = modelBuilder.Entity<Customer>();
 
-        customer.ToTable("customers", "public", table =>
+        customer.ToTable("customers", CustomersSchema, table =>
             table.HasCheckConstraint("customers_name_not_blank", "btrim(name) <> ''"));
 
         customer.HasKey(value => value.Id).HasName("customers_pkey");
@@ -47,7 +54,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .IsRequired(false);
 
         var product = modelBuilder.Entity<Product>();
-        product.ToTable("products", "erp");
+        product.ToTable("products", ErpSchema);
         product.Property(value => value.Sku).HasMaxLength(50);
         product.Property(value => value.Name).HasMaxLength(150);
         product.Property(value => value.SalePrice).HasPrecision(18, 4);
@@ -57,19 +64,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         product.Property(value => value.StockValue).HasPrecision(18, 4);
 
         var supplier = modelBuilder.Entity<Supplier>();
-        supplier.ToTable("suppliers", "erp");
+        supplier.ToTable("suppliers", ErpSchema);
         supplier.Property(value => value.Name).HasMaxLength(150);
         supplier.Property(value => value.Email).HasMaxLength(254);
         supplier.Property(value => value.Phone).HasMaxLength(30);
 
         var document = modelBuilder.Entity<InventoryDocument>();
-        document.ToTable("documents", "erp");
+        document.ToTable("documents", ErpSchema);
         document.Property(value => value.Net).HasPrecision(18, 4);
         document.Property(value => value.Vat).HasPrecision(18, 4);
         document.Property(value => value.Total).HasPrecision(18, 4);
 
         var line = modelBuilder.Entity<InventoryDocumentLine>();
-        line.ToTable("document_lines", "erp");
+        line.ToTable("document_lines", ErpSchema);
         line.HasKey(value => new { value.DocumentId, value.LineNumber });
         line.Property(value => value.LineNumber).ValueGeneratedNever();
         line.HasOne<InventoryDocument>().WithMany(value => value.Lines)
@@ -84,18 +91,34 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         line.Property(value => value.Amount).HasPrecision(18, 4);
 
         var movement = modelBuilder.Entity<StockMovement>();
-        movement.ToTable("stock_movements", "erp");
+        movement.ToTable("stock_movements", ErpSchema);
         movement.Property(value => value.Quantity).HasPrecision(18, 4);
         movement.Property(value => value.UnitCost).HasPrecision(18, 4);
         movement.Property(value => value.Value).HasPrecision(18, 4);
 
         var payment = modelBuilder.Entity<Payment>();
-        payment.ToTable("payments", "erp");
+        payment.ToTable("payments", ErpSchema);
         payment.Property(value => value.Amount).HasPrecision(18, 4);
         payment.HasOne<InventoryDocument>().WithMany().HasForeignKey(value => value.DocumentId).OnDelete(DeleteBehavior.Restrict);
         payment.HasIndex(value => value.RequestId).IsUnique();
         payment.HasIndex(value => value.DocumentId);
 
-        modelBuilder.Entity<AccountingPeriod>().ToTable("periods", "erp");
+        modelBuilder.Entity<AccountingPeriod>().ToTable("periods", ErpSchema);
     }
+
+    internal IQueryable<T> Query<T>(FormattableString sql) => Database.SqlQuery<T>(InWorkspace(sql));
+
+    internal Task<int> ExecuteAsync(FormattableString sql, CancellationToken ct) =>
+        Database.ExecuteSqlInterpolatedAsync(InWorkspace(sql), ct);
+
+    // Substitute only schema names from trusted SQL templates. Query values stay parameterized.
+    private FormattableString InWorkspace(FormattableString sql) => WorkspaceId == Guid.Empty ? sql
+        : FormattableStringFactory.Create(sql.Format.Replace("erp.", ErpSchema + ".", StringComparison.Ordinal),
+            sql.GetArguments());
+}
+
+public sealed class WorkspaceModelCacheKey : IModelCacheKeyFactory
+{
+    public object Create(DbContext context, bool designTime) =>
+        context is AppDbContext db ? (context.GetType(), db.WorkspaceId, designTime) : (context.GetType(), designTime);
 }

@@ -74,7 +74,7 @@ export default function Login({ onAuthenticated }: { onAuthenticated: (user: Use
         setPassword(''); setConfirmation(''); setSetupToken(''); setError(''); setShowPassword(false); setHome(true)
       }}>&larr; Faqja kryesore</button>
       <h1 id="login-heading">{setup ? 'Krijo administratorin' : signup ? 'Krijo llogari' : 'Hyr në Mini ERP'}</h1>
-      <p>{setup ? 'Konfiguroni llogarinë e parë. Më pas mund të krijoni llogaritë e stafit.' : signup ? 'Regjistrohuni për testim. Llogaria juaj do të ketë rolin Shitës.' : setupStatus?.registrationAvailable ? 'Hyni në llogarinë tuaj ose krijoni një të re për testim.' : 'Përdorni llogarinë që ju ka krijuar administratori.'}</p>
+      <p>{setup ? 'Konfiguroni llogarinë e parë. Më pas mund të krijoni llogaritë e stafit.' : signup ? 'Krijoni biznesin tuaj në Mini ERP. Llogaria juaj do të jetë administratori i biznesit.' : setupStatus?.registrationAvailable ? 'Hyni në llogarinë tuaj ose krijoni një biznes të ri.' : 'Përdorni llogarinë që ju ka krijuar administratori.'}</p>
       {checking && <p role="status">Duke kontrolluar lidhjen dhe konfigurimin…</p>}
       {connectionError && <div className="message error" role="alert"><p>{connectionError}</p><button type="button" className="text-button" disabled={checking} onClick={() => { setChecking(true); setAttempt(value => value + 1) }}>Provo përsëri</button></div>}
       <form onSubmit={submit} className="auth-form">

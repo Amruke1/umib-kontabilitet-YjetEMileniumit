@@ -23,7 +23,8 @@ public static class AuthConfiguration
             options.Password.RequireNonAlphanumeric = false;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             options.Lockout.MaxFailedAccessAttempts = 5;
-        }).AddRoles<IdentityRole<int>>().AddEntityFrameworkStores<AuthDbContext>().AddSignInManager();
+        }).AddRoles<IdentityRole<int>>().AddEntityFrameworkStores<AuthDbContext>()
+            .AddClaimsPrincipalFactory<WorkspaceClaims>().AddSignInManager();
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
         services.ConfigureApplicationCookie(options =>

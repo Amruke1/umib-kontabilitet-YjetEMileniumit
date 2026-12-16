@@ -124,7 +124,7 @@ public sealed class InventoryWorkflow(AppDbContext db)
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE MODE", ct);
+            await db.ExecuteAsync($"LOCK TABLE erp.periods IN SHARE MODE", ct);
             var document = await VisibleDocuments(role).Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, ct);
             if (document is null) throw Missing();
             if (!CanAct(role, document.Kind, action)) throw Forbidden();
@@ -287,14 +287,14 @@ public sealed class InventoryWorkflow(AppDbContext db)
         }
         if (cost > MaxMoney) throw Conflict("Kostoja e dokumentit tejkalon kufirin e lejuar.");
 
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.ExecuteAsync($"""
             INSERT INTO erp.journals ("Date", "Description", "Source", "CreatedBy", "CreatedAt")
             VALUES ({document.Date}, {description}, {source}, {actor}, {DateTime.UtcNow})
             """, ct);
         var codes = entry.Select(line => line.Code).ToArray();
         var debits = entry.Select(line => line.Debit).ToArray();
         var credits = entry.Select(line => line.Credit).ToArray();
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await db.ExecuteAsync($"""
             INSERT INTO erp.journal_lines ("JournalEntryId", "AccountId", "Debit", "Credit")
             SELECT journal."Id", account."Id", line.debit, line.credit
             FROM erp.journals AS journal

@@ -18,7 +18,7 @@ public sealed class BusinessController(AuthDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get() => Ok(new
     {
-        profile = await db.BusinessProfiles.AsNoTracking().SingleOrDefaultAsync(),
+        profile = await db.BusinessProfiles.AsNoTracking().SingleOrDefaultAsync(profile => profile.WorkspaceId == WorkspaceId),
         currency = "EUR"
     });
 
@@ -28,10 +28,10 @@ public sealed class BusinessController(AuthDbContext db) : ControllerBase
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
-        var profile = await db.BusinessProfiles.SingleOrDefaultAsync();
+        var profile = await db.BusinessProfiles.FindAsync(WorkspaceId);
         if (profile is null)
         {
-            profile = new BusinessProfile();
+            profile = new BusinessProfile { WorkspaceId = WorkspaceId };
             db.BusinessProfiles.Add(profile);
         }
         profile.Name = input.Name.Trim();
@@ -43,6 +43,8 @@ public sealed class BusinessController(AuthDbContext db) : ControllerBase
         await transaction.CommitAsync();
         return Ok(new { profile, currency = "EUR" });
     }
+
+    private Guid WorkspaceId => WorkspaceClaims.GetWorkspaceId(User);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

@@ -26,13 +26,16 @@ static string DatabaseConnection(IServiceProvider services)
 }
 
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-builder.Services.AddDbContext<AppDbContext>((services, options) => options.UseNpgsql(DatabaseConnection(services)));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddDbContext<AppDbContext>((services, options) => options.UseNpgsql(DatabaseConnection(services))
+    .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, WorkspaceModelCacheKey>());
 builder.Services.AddDbContext<AuthDbContext>((services, options) => options.UseNpgsql(DatabaseConnection(services),
     database => database.MigrationsHistoryTable("__EFMigrationsHistory", "auth")));
 builder.Services.AddApplicationSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<InventoryWorkflow>();
 builder.Services.AddScoped<PaymentWorkflow>();
+builder.Services.AddScoped<WorkspaceProvisioner>();
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? (builder.Environment.IsDevelopment()
         ? ["http://127.0.0.1:5173", "http://localhost:5173"]

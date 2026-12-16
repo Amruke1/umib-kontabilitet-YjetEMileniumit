@@ -22,7 +22,7 @@ public sealed class FinancialReportsController(AppDbContext db) : ControllerBase
         var end = to.Value;
         // All statements and subsidiary balances use the same committed snapshot.
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var accounts = await db.Database.SqlQuery<ReportAccount>($"""
+        var accounts = await db.Query<ReportAccount>($"""
             SELECT a."Code", a."Name", a."Category",
                 COALESCE(SUM(l."Debit" - l."Credit") FILTER (WHERE j."Date" < {start}), 0) AS "Opening",
                 COALESCE(SUM(l."Debit" - l."Credit") FILTER (WHERE j."Date" >= {start} AND j."Date" <= {end}), 0) AS "Movement"
@@ -49,7 +49,7 @@ public sealed class FinancialReportsController(AppDbContext db) : ControllerBase
 
         // Net cash per journal. Internal transfers cancel; ambiguous mixed entries
         // are reported separately, not guessed. Current chart has no investing accounts.
-        var flows = await db.Database.SqlQuery<ReportCashFlow>($"""
+        var flows = await db.Query<ReportCashFlow>($"""
             WITH classified AS (
                 SELECT j."Id", l."Debit" - l."Credit" AS amount,
                     CASE WHEN a."Code" IN ('1000','1010') THEN 'cash'
@@ -77,7 +77,7 @@ public sealed class FinancialReportsController(AppDbContext db) : ControllerBase
 
         // Use the dates of the original and reversing sealed payment journals,
         // not the current Reversed flag, to reconstruct historical balances.
-        var documents = await db.Database.SqlQuery<ReportDocument>($"""
+        var documents = await db.Query<ReportDocument>($"""
             WITH paid AS (
                 SELECT p."DocumentId", SUM(CASE WHEN j."Source" = 'payment:' || p."Id"::text THEN p."Amount" ELSE -p."Amount" END) AS amount
                 FROM erp.payments p JOIN erp.journals j ON j."Source" IN ('payment:' || p."Id"::text, 'payment-reversal:' || p."Id"::text)
