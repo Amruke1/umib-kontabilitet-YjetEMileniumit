@@ -22,6 +22,7 @@ public sealed class UsersController(UserManager<ApplicationUser> users, AuthDbCo
         var accounts = await (from user in db.Users.AsNoTracking()
                               join membership in db.UserRoles on user.Id equals membership.UserId
                               join role in db.Roles on membership.RoleId equals role.Id
+                              where user.WorkspaceId == WorkspaceId
                               orderby user.UserName
                               select new UserSummary(user.Id, user.UserName!, user.DisplayName,
                                   role.Name!, user.IsActive)).ToListAsync();
@@ -36,7 +37,10 @@ public sealed class UsersController(UserManager<ApplicationUser> users, AuthDbCo
         await using var transaction = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
         if (!await IsCurrentAdministrator()) return Forbid();
-        var user = new ApplicationUser { UserName = input.UserName.Trim(), DisplayName = input.DisplayName.Trim() };
+        var user = new ApplicationUser
+        {
+            UserName = input.UserName.Trim(), DisplayName = input.DisplayName.Trim(), WorkspaceId = WorkspaceId
+        };
         var created = await users.CreateAsync(user, input.Password);
         if (!created.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(created)));
         var assigned = await users.AddToRoleAsync(user, input.Role);
@@ -54,7 +58,7 @@ public sealed class UsersController(UserManager<ApplicationUser> users, AuthDbCo
         await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
         if (!await IsCurrentAdministrator()) return Forbid();
         var user = await users.FindByIdAsync(id.ToString());
-        if (user is null) return NotFound();
+        if (user is null || user.WorkspaceId != WorkspaceId) return NotFound();
         if (users.GetUserId(User) == id.ToString())
             return BadRequest(new ProblemDetails { Detail = "Nuk mund ta ndryshoni rolin ose statusin e llogarisë suaj këtu." });
         user.DisplayName = input.DisplayName.Trim();
@@ -79,8 +83,11 @@ public sealed class UsersController(UserManager<ApplicationUser> users, AuthDbCo
     {
         if (!int.TryParse(users.GetUserId(User), out var currentId)) return false;
         var current = await db.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Id == currentId);
-        return current is { IsActive: true } && await users.IsInRoleAsync(current, AppRoles.Administrator);
+        return current is { IsActive: true } && current.WorkspaceId == WorkspaceId &&
+            await users.IsInRoleAsync(current, AppRoles.Administrator);
     }
+
+    private Guid WorkspaceId => WorkspaceClaims.GetWorkspaceId(User);
 }
 
 public sealed class CreateUserRequest : NewAccountRequest

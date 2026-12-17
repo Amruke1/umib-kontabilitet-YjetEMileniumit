@@ -17,7 +17,7 @@ public sealed class AccountingController(AppDbContext db) : ControllerBase
     {
         // A single statement gives every account the same database snapshot.
         var through = asOf ?? DateOnly.MaxValue;
-        var rows = await db.Database.SqlQuery<AccountBalanceRow>($"""
+        var rows = await db.Query<AccountBalanceRow>($"""
             SELECT a."Id", a."Code", a."Name", a."Category", a."Active",
                    COALESCE(t.debit, 0) AS "Debit", COALESCE(t.credit, 0) AS "Credit"
             FROM erp.accounts a
@@ -47,7 +47,7 @@ public sealed class AccountingController(AppDbContext db) : ControllerBase
         var start = from ?? DateOnly.MinValue;
         var end = to ?? DateOnly.MaxValue;
         var cursor = (long?)beforeId ?? (long)int.MaxValue + 1;
-        var rows = await db.Database.SqlQuery<JournalSummaryRow>($"""
+        var rows = await db.Query<JournalSummaryRow>($"""
             SELECT j."Id", j."Date", j."Description", j."Source", j."CreatedBy",
                    SUM(l."Debit") AS "Debit", SUM(l."Credit") AS "Credit"
             FROM erp.journals j JOIN erp.journal_lines l ON l."JournalEntryId" = j."Id"
@@ -61,7 +61,7 @@ public sealed class AccountingController(AppDbContext db) : ControllerBase
     [HttpGet("journals/{id:int}")]
     public async Task<IActionResult> Journal(int id, CancellationToken ct)
     {
-        var lines = await db.Database.SqlQuery<JournalDetailRow>($"""
+        var lines = await db.Query<JournalDetailRow>($"""
             SELECT l."Id", a."Code", a."Name", l."Debit", l."Credit"
             FROM erp.journal_lines l
             JOIN erp.journals j ON j."Id" = l."JournalEntryId"

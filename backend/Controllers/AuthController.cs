@@ -22,6 +22,7 @@ public sealed class AuthController(
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
     AuthDbContext db,
+    WorkspaceProvisioner workspaces,
     IAntiforgery antiforgery,
     IOptions<AuthSetupOptions> setup) : ControllerBase
 {
@@ -33,9 +34,9 @@ public sealed class AuthController(
     [AllowAnonymous]
     public async Task<IActionResult> SetupStatus() => Ok(new
     {
-        required = !await db.Users.AnyAsync(),
+        required = !setup.Value.AllowTesterRegistration && !await db.Users.AnyAsync(user => user.WorkspaceId == Guid.Empty),
         available = setup.Value.BootstrapToken.Length >= 32,
-        registrationAvailable = setup.Value.AllowTesterRegistration && await db.Users.AnyAsync()
+        registrationAvailable = setup.Value.AllowTesterRegistration
     });
 
     [HttpPost("setup")]
@@ -53,7 +54,7 @@ public sealed class AuthController(
         await using (var transaction = await db.Database.BeginTransactionAsync())
         {
             await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
-            if (await db.Users.AnyAsync())
+            if (await db.Users.AnyAsync(account => account.WorkspaceId == Guid.Empty))
                 return Conflict(new ProblemDetails { Detail = "Administratori fillestar është krijuar tashmë." });
             user = new ApplicationUser { UserName = input.UserName.Trim(), DisplayName = input.DisplayName.Trim() };
             var created = await users.CreateAsync(user, input.Password);
@@ -69,24 +70,27 @@ public sealed class AuthController(
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting("authentication")]
-    public async Task<IActionResult> Register(NewAccountRequest input)
+    public async Task<IActionResult> Register(NewAccountRequest input, CancellationToken ct)
     {
         if (!setup.Value.AllowTesterRegistration)
             return StatusCode(StatusCodes.Status403Forbidden,
                 new ProblemDetails { Detail = "Regjistrimi publik nuk është aktiv në këtë instalim." });
         ApplicationUser user;
-        await using (var transaction = await db.Database.BeginTransactionAsync())
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
-            await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
-            if (!await db.Users.AnyAsync())
-                return Conflict(new ProblemDetails { Detail = "Administratori duhet ta konfigurojë instalimin para regjistrimit." });
-            user = new ApplicationUser { UserName = input.UserName.Trim(), DisplayName = input.DisplayName.Trim() };
+            await db.Database.ExecuteSqlRawAsync(AccountLock.Sql, ct);
+            user = new ApplicationUser
+            {
+                UserName = input.UserName.Trim(),
+                DisplayName = input.DisplayName.Trim(),
+                WorkspaceId = Guid.NewGuid()
+            };
             var created = await users.CreateAsync(user, input.Password);
             if (!created.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(created)));
-            // Self-registration is for this testing installation; privileges are never client-selected.
-            var assigned = await users.AddToRoleAsync(user, AppRoles.Salesperson);
+            var assigned = await users.AddToRoleAsync(user, AppRoles.Administrator);
             if (!assigned.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(assigned)));
-            await transaction.CommitAsync();
+            await workspaces.CreateAsync(user.WorkspaceId, ct);
+            await transaction.CommitAsync(ct);
         }
         await signIn.SignInAsync(user, isPersistent: false);
         return StatusCode(StatusCodes.Status201Created, await Summary(user));

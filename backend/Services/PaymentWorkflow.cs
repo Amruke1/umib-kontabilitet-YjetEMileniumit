@@ -49,7 +49,7 @@ public sealed class PaymentWorkflow(AppDbContext db)
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE MODE", ct);
+            await db.ExecuteAsync($"LOCK TABLE erp.periods IN SHARE MODE", ct);
             var prior = await db.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.RequestId == input.RequestId, ct);
             if (prior is not null)
             {
@@ -82,7 +82,7 @@ public sealed class PaymentWorkflow(AppDbContext db)
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await db.Database.ExecuteSqlRawAsync("LOCK TABLE erp.periods IN SHARE MODE", ct);
+            await db.ExecuteAsync($"LOCK TABLE erp.periods IN SHARE MODE", ct);
             var payment = await db.Payments.SingleOrDefaultAsync(p => p.Id == id, ct) ?? throw Missing();
             if (payment.Reversed) return payment;
             if (date < payment.Date) throw Invalid("Data e kundërregjistrimit nuk mund të jetë para pagesës.");
@@ -90,7 +90,7 @@ public sealed class PaymentWorkflow(AppDbContext db)
             var document = await db.Documents.AsNoTracking().SingleAsync(d => d.Id == payment.DocumentId, ct);
             if (document.Status != "posted") throw Conflict("Dokumenti nuk është i postuar.");
             var originalSource = $"payment:{payment.Id}";
-            var originalExists = await db.Database.SqlQuery<int>($"""
+            var originalExists = await db.Query<int>($"""
                 SELECT count(*)::int AS "Value" FROM erp.journals WHERE "Source" = {originalSource} AND "Sealed"
                 """).SingleAsync(ct);
             if (originalExists != 1) throw Conflict("Pagesa nuk ka regjistrimin origjinal kontabël. Kërkohet pajtim manual.");
@@ -118,11 +118,11 @@ public sealed class PaymentWorkflow(AppDbContext db)
         if (reverse) (debit, credit) = (credit, debit);
         var source = reverse ? $"payment-reversal:{payment.Id}" : $"payment:{payment.Id}";
         var description = $"{(reverse ? "Kundërregjistrim" : "Pagesë")} #{payment.Id} · Dokumenti #{payment.DocumentId}";
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.ExecuteAsync($"""
             INSERT INTO erp.journals ("Date", "Description", "Source", "CreatedBy", "CreatedAt")
             VALUES ({date}, {description}, {source}, {actor}, {DateTime.UtcNow})
             """, ct);
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await db.ExecuteAsync($"""
             INSERT INTO erp.journal_lines ("JournalEntryId", "AccountId", "Debit", "Credit")
             SELECT j."Id", a."Id", CASE WHEN a."Code" = {debit} THEN {payment.Amount} ELSE 0 END,
                 CASE WHEN a."Code" = {credit} THEN {payment.Amount} ELSE 0 END

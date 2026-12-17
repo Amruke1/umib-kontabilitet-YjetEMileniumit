@@ -27,8 +27,8 @@ nuk merr të dhëna klientësh nga API-ja.
 2. Hap faqen dhe zgjidh **Konfiguro administratorin e parë**.
 3. Plotëso emrin, përdoruesin, një fjalëkalim të ri dhe kodin privat të konfigurimit.
 
-Ky konfigurim lejohet vetëm kur databaza nuk ka ende përdorues. Nuk ka regjistrim
-publik dhe roli i administratorit fillestar vendoset vetëm nga serveri.
+Konfigurimi me kodin privat lejohet kur biznesi fillestar ende s’ka përdorues.
+Serveri i cakton llogarisë rolin Administrator.
 Ndryshimet e administratorëve kryhen brenda një transaksioni të serializuar;
 administratori nuk mund ta çaktivizojë ose t'ia heqë rolin llogarisë së vet.
 
@@ -105,10 +105,10 @@ Fjalëkalimi plotësohet në dritaren e PowerShell-it dhe nuk shkruhet në koman
 
 ## Profili dhe stafi
 
-Te Profili im, përdoruesi ndryshon emrin e plotë dhe fjalëkalimin. Emri i përdoruesit dhe roli shfaqen vetëm për lexim. Administratori hap Shto staf për të krijuar llogari me një nga katër rolet. Nuk ka regjistrim publik. Butoni Dil mbyll sesionin.
+Te Profili im, përdoruesi ndryshon emrin e plotë dhe fjalëkalimin. Emri i përdoruesit dhe roli shfaqen vetëm për lexim. Administratori hap Shto staf për të krijuar llogari me një nga katër rolet brenda biznesit të vet. Butoni Dil mbyll sesionin.
 
 PUT /api/auth/profile përditëson vetëm emrin e përdoruesit të autentikuar dhe kërkon CSRF; roli dhe statusi nuk ndryshohen këtu.
 
 Demonstrimi publik është hequr. Çdo hyrje në hapësirën e punës kërkon sesion të vlefshëm, edhe me `?demo=1`. Llogaria ekzistuese e testimit nuk ndryshohet ose fshihet nga ky përditësim.
 
-Regjistrimi vetjak për testuesit kontrollohet nga `Auth__AllowTesterRegistration`. Kur është true, shfaqet Krijo llogari dhe API-ja krijon vetëm Shitës. Vlera e parazgjedhur në kod është false. Blueprint-i i instalimit të testimit e aktivizon shprehimisht; klientët realë duhet ta mbajnë false.
+`Auth__AllowTesterRegistration` kontrollon butonin Krijo llogari. Kur aktivizohet, çdo regjistrim publik krijon një biznes të ri me administratorin e vet. Vlera e parazgjedhur është `false` për instalimet që përdorin kodin privat. [Konfigurimi i biznesit](client-onboarding.md)

@@ -8,7 +8,7 @@ Një instalim i Mini ERP i përket vetëm një biznesi. Për çdo klient të ri 
 
 1. Krijoni databazën e klientit dhe konfiguroni `ConnectionStrings__DefaultConnection` privatisht.
 2. Përgatitni `public.customers` me `Database/customers.sql`. Aplikoni një herë `Database/erp.sql`, pastaj `Database/erp-stock-workflow.sql`. Mos i ekzekutoni përsëri skriptet fillestare mbi struktura ekzistuese.
-3. Me `Database__InitializeSchema=true`, nisja aplikon migrimet e llogarive dhe të profilit të biznesit. Për instalime ekzistuese migrimi i ri shton vetëm `auth.business_profile`; nuk ndryshon llogaritë ose regjistrimet e biznesit.
+3. Me `Database__InitializeSchema=true`, nisja aplikon migrimet e llogarive dhe të profilit të biznesit. Migrimi i bizneseve të ndara i lidh përdoruesit dhe profilin ekzistues me biznesin fillestar. Tabelat e tij të punës mbeten në skemat `public` dhe `erp`.
 4. Konfiguroni `Auth__BootstrapToken` me të paktën 32 karaktere të rastësishme. Dorëzojeni privatisht vetëm te pronari që do të krijojë administratorin.
 5. Kontrolloni `/health/ready`, HTTPS, kopjet rezervë dhe rikthimin e tyre para dorëzimit.
 
@@ -29,8 +29,12 @@ Instalimi i klientit fillon pa të dhëna provuese. Mos përdorni instalimin e t
 
 ## Kufijtë që mbeten
 
-Ky ndryshim shton konfigurimin fillestar dhe heq demonstrimin publik. Nuk shton abonime, pagesa për shërbimin, regjistrim automatik të kompanive, rikuperim fjalëkalimi me email ose ndarje të shumë bizneseve në një instalim. Faturimi fiskal, deklarimet tatimore dhe pagesat kontabël duhen trajtuar sipas fushëveprimit të moduleve; mos i premtoni si të përfunduara.
+Faturimi fiskal, deklarimet tatimore dhe pagesat kontabël duhen trajtuar sipas fushëveprimit të moduleve.
 
-## Regjistrimi i testuesve
+## Regjistrimi publik i bizneseve
 
-Vetëm instalimi i përbashkët i testimit përdor `Auth__AllowTesterRegistration=true`. Testuesit zgjedhin Krijo llogari, regjistrojnë username dhe fjalëkalimin e tyre dhe hyjnë automatikisht si Shitës. Të gjitha këto llogari punojnë me të dhënat e këtij instalimi të testimit. Asnjë rol nuk merret nga formulari. Regjistrimi nuk lejohet para krijimit të administratorit të parë. Për klientët realë, vendoseni këtë vlerë false dhe përdorni instalime të veçanta.
+Me `Auth__AllowTesterRegistration=true`, butoni **Krijo llogari** krijon një biznes të veçantë dhe e identifikon regjistruesin si Administrator të atij biznesi. Biznesi nis me klientë, produkte, furnitorë, dokumente dhe regjistrime financiare bosh. Plani fillestar kontabël i ka saldot zero. Llogaritë e krijuara nga **Shto staf** marrin rolin e zgjedhur dhe i përkasin biznesit të administratorit.
+
+Çdo biznes i ri përdor një skemë PostgreSQL `workspace_<id>`. Kur shtohet një migrim për tabelat ERP, aplikojeni edhe në skemat e bizneseve të krijuara më parë. Mbani `Auth__AllowTesterRegistration=false` në instalimet ku pronari i vetëm regjistrohet me kodin privat.
+
+Pas regjistrimit të biznesit të parë, përdorni versione që e zbatojnë ndarjen e bizneseve edhe kur riktheni një publikim në Render. Versionet para këtij migrimi përdorin databazën si një biznes të vetëm.
