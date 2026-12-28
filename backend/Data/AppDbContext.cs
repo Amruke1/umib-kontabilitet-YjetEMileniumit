@@ -71,6 +71,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpCo
 
         var document = modelBuilder.Entity<InventoryDocument>();
         document.ToTable("documents", ErpSchema);
+        document.Property(value => value.SellerSnapshot).HasColumnType("jsonb");
         document.Property(value => value.Net).HasPrecision(18, 4);
         document.Property(value => value.Vat).HasPrecision(18, 4);
         document.Property(value => value.Total).HasPrecision(18, 4);

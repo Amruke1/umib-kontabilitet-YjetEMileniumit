@@ -14,6 +14,7 @@ public sealed class InventoryDocument
     public string Reference { get; set; } = string.Empty;
     public List<InventoryDocumentLine> Lines { get; set; } = [];
     public string? VatNumber { get; set; }
+    public string? SellerSnapshot { get; set; }
     public decimal Net { get; set; }
     public decimal Vat { get; set; }
     public decimal Total { get; set; }

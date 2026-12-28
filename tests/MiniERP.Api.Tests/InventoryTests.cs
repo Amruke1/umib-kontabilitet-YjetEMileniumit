@@ -324,7 +324,7 @@ public sealed class InventoryTests(RoleFixture fixture)
         var client = fixture.Admin;
         var old = await client.GetFromJsonAsync<JsonElement>("/api/business");
         using var configured = await Send(client, HttpMethod.Put, "/api/business",
-            new { name = "TVSH test", vatNumber = "123456789" });
+            new { name = "TVSH test", vatNumber = "123456789", registrationNumber = "1234", address = "Original address", email = "original@example.com" });
         Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
         try
         {
@@ -348,6 +348,16 @@ public sealed class InventoryTests(RoleFixture fixture)
             var posted = await client.GetFromJsonAsync<InventoryDocumentView>($"/api/documents/{sale.Id}");
             Assert.Equal(27m, posted!.Lines[0].VatAmount);
             Assert.Equal(4m, posted.Lines[1].VatAmount);
+            var seller = Assert.IsType<InvoiceSeller>(posted.Seller);
+            Assert.Equal("TVSH test", seller.Name);
+            Assert.Equal("Original address", seller.Address);
+            Assert.Equal("original@example.com", seller.Email);
+            Assert.False(seller.Reconstructed);
+            Assert.Equal(0m, posted.Paid);
+            Assert.Equal(231m, posted.Balance);
+            using var edited = await Send(client, HttpMethod.Put, "/api/business",
+                new { name = "Updated TVSH test", vatNumber = "123456789", registrationNumber = "5678", address = "Updated address", email = "" });
+            Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
             await using var db = new NpgsqlConnection(fixture.Connection);
             await db.OpenAsync();
             await using var command = new NpgsqlCommand("""
@@ -369,8 +379,32 @@ public sealed class InventoryTests(RoleFixture fixture)
             Assert.Equal(0m, sums.Values.Sum());
             using var payment = await Send(client, HttpMethod.Post, "/api/payments",
                 new { requestId = Guid.NewGuid(), documentId = sale.Id, date = TestDate,
-                    amount = 231m, method = "bank", reference = "VAT receipt" });
+                    amount = 40m, method = "bank", reference = "VAT receipt" });
             Assert.Equal(HttpStatusCode.Created, payment.StatusCode);
+            var partial = (await client.GetFromJsonAsync<InventoryDocumentView>($"/api/documents/{sale.Id}"))!;
+            Assert.Equal(seller, partial.Seller);
+            Assert.Equal(40m, partial.Paid);
+            Assert.Equal(191m, partial.Balance);
+            var list = (await client.GetFromJsonAsync<InventoryDocumentView[]>("/api/documents?kind=sale"))!;
+            var listed = Assert.Single(list, document => document.Id == sale.Id);
+            Assert.Equal(40m, listed.Paid);
+            Assert.Equal(191m, listed.Balance);
+            var salespersonAccount = await fixture.NewUser(AppRoles.Salesperson);
+            using var salesperson = await fixture.Login(salespersonAccount.UserName);
+            Assert.Equal(40m, (await salesperson.GetFromJsonAsync<InventoryDocumentView>($"/api/documents/{sale.Id}"))!.Paid);
+            var warehouseAccount = await fixture.NewUser(AppRoles.Warehouse);
+            using var warehouse = await fixture.Login(warehouseAccount.UserName);
+            var hidden = await warehouse.GetFromJsonAsync<JsonElement>($"/api/documents/{sale.Id}");
+            Assert.False(hidden.TryGetProperty("seller", out _));
+            Assert.False(hidden.TryGetProperty("paid", out _));
+            Assert.False(hidden.TryGetProperty("balance", out _));
+            using var final = await Send(client, HttpMethod.Post, "/api/payments",
+                new { requestId = Guid.NewGuid(), documentId = sale.Id, date = TestDate,
+                    amount = 191m, method = "bank", reference = "VAT final receipt" });
+            Assert.Equal(HttpStatusCode.Created, final.StatusCode);
+            var settled = (await client.GetFromJsonAsync<InventoryDocumentView>($"/api/documents/{sale.Id}"))!;
+            Assert.Equal(231m, settled.Paid);
+            Assert.Equal(0m, settled.Balance);
         }
         finally
         {
@@ -380,7 +414,7 @@ public sealed class InventoryTests(RoleFixture fixture)
                 await using var db = new NpgsqlConnection(fixture.Connection);
                 await db.OpenAsync();
                 await using var cleanup = new NpgsqlCommand(
-                    """DELETE FROM auth.business_profile WHERE "Name" = 'TVSH test' AND "VatNumber" = '123456789'""", db);
+                    """DELETE FROM auth.business_profile WHERE "Name" IN ('TVSH test','Updated TVSH test') AND "VatNumber" = '123456789' AND "WorkspaceId" = '00000000-0000-0000-0000-000000000000'""", db);
                 Assert.Equal(1, await cleanup.ExecuteNonQueryAsync());
             }
             else

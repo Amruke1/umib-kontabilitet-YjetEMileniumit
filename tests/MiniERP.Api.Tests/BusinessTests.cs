@@ -21,6 +21,13 @@ public sealed class BusinessTests(RoleFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         using var invalidEmail = await Send(fixture.Admin, HttpMethod.Put, "/api/business", new { name = "Business", email = "invalid" });
         Assert.Equal(HttpStatusCode.BadRequest, invalidEmail.StatusCode);
+        foreach (var email in new string?[] { "", "   ", null })
+        {
+            using var optional = await Send(fixture.Admin, HttpMethod.Put, "/api/business", new { name = "Business QA", email });
+            Assert.Equal(HttpStatusCode.OK, optional.StatusCode);
+            Assert.Equal(JsonValueKind.Null, (await optional.Content.ReadFromJsonAsync<JsonElement>())
+                .GetProperty("profile").GetProperty("email").ValueKind);
+        }
 
         using var saved = await Send(fixture.Admin, HttpMethod.Put, "/api/business", new
         {
