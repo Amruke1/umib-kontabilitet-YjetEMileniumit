@@ -6,7 +6,8 @@ import type { FormEvent } from 'react'
 import { getCatalog } from '../api/catalog'
 import type { Product } from '../api/catalog'
 import { apiRequest } from '../api/http'
-import { changeDocument, createDocument, getDocuments, inventoryPageSize } from '../api/inventory'
+import { changeDocument, createDocument, editDocument, getDocuments, inventoryPageSize } from '../api/inventory'
+import ReturnPanel from './ReturnPanel'
 import type { DocumentKind, DocumentStatus, InventoryAction, InventoryDocument } from '../api/inventory'
 import type { Role } from '../types/User'
 import './inventory.css'
@@ -52,6 +53,9 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
   const [lines, setLines] = useState<FormLine[]>(() => [newLine(0)])
   const [key, setKey] = useState(1)
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const [editing, setEditing] = useState<InventoryDocument | null>(null)
+  const [returnDocument, setReturnDocument] = useState<number | null>(null)
+  const [retryConflict, setRetryConflict] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -80,6 +84,20 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
     setLines(current => current.map(line => line.key === lineKey ? { ...line, ...changes } : line))
   }
 
+  function resetForm() {
+    setEditing(null); setReference(''); setLines([newLine(0)]); setKey(1)
+    setRequestId(crypto.randomUUID()); setRetryConflict(false)
+  }
+
+  function edit(document: InventoryDocument) {
+    setEditing(document); setPartyId(String(document.partyId ?? '')); setDate(document.date); setDueDate(document.dueDate)
+    setReference(document.reference)
+    setLines(document.lines.map((line, index) => ({ key: index, productId: String(line.productId),
+      quantity: String(line.quantity), unitPrice: String(line.unitPrice ?? ''), vatRate: line.vatRate ? String(line.vatRate) : purchase ? '0' : '' })))
+    setKey(document.lines.length); setRetryConflict(false); setError(''); setMessage('')
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || loading || !canCreate) return
@@ -87,19 +105,18 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
     setError('')
     setMessage('')
     try {
-      const saved = await createDocument({ kind, requestId, partyId: Number(partyId), date, dueDate, reference,
+      const input = { kind, requestId, partyId: Number(partyId), date, dueDate, reference, draftVersion: editing?.draftVersion,
         lines: lines.map(line => ({ productId: Number(line.productId), quantity: Number(line.quantity),
           vatRate: business?.vatNumber ? Number(line.vatRate) : 0,
           unitPrice: purchase ? Number(line.unitPrice) : undefined })),
-      })
+      }
+      const saved = editing ? await editDocument(editing.id, input) : await createDocument(input)
       setDocuments(current => [saved, ...current.filter(item => item.id !== saved.id)].sort((a, b) => b.id - a.id))
-      setReference('')
-      setLines([newLine(0)])
-      setKey(1)
-      setRequestId(crypto.randomUUID())
+      resetForm()
       setMessage(`Dokumenti #${saved.id} u ruajt.`)
     } catch (reason) {
       setError(errorMessage(reason))
+      if (!editing) setRetryConflict(true)
     } finally {
       setBusy(false)
     }
@@ -145,7 +162,7 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
     {canCreate && (products.length === 0 || parties.length === 0) && !loading && !error &&
       <p className="message">Për një dokument të ri duhet të kesh {purchase ? 'një furnitor aktiv' : 'një klient'} dhe të paktën një produkt aktiv.</p>}
     {canCreate && <form className="customer-form inventory-form" onSubmit={submit}>
-      <h2>{purchase ? 'Blerje e re' : 'Porosi e re'}</h2>
+      <h2>{editing ? `Ndrysho draftin #${editing.id}` : purchase ? 'Blerje e re' : 'Porosi e re'}</h2>
       <fieldset disabled={busy || loading || products.length === 0 || parties.length === 0}>
         <div className="inventory-fields">
           <label>{partyLabel}<select required value={partyId} onChange={event => setPartyId(event.target.value)}>
@@ -181,7 +198,11 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
         </fieldset>)}
         <div className="inventory-actions">
           <button type="button" className="secondary" disabled={lines.length >= 40 || lines.length >= products.length} onClick={() => { setLines(current => [...current, newLine(key)]); setKey(current => current + 1) }}>Shto rresht</button>
-          <button>Ruaj draftin</button>
+          <button>{editing ? 'Ruaj ndryshimet' : 'Ruaj draftin'}</button>
+          {editing && <button type="button" className="secondary" onClick={resetForm}>Anulo ndryshimet</button>}
+          {retryConflict && <button type="button" className="secondary" onClick={() => {
+            if (window.confirm('Kontrolloni listën nëse kërkesa e mëparshme u ruajt. Të pastroni formularin dhe të krijoni një kërkesë të re?')) { resetForm(); reload() }
+          }}>Kontrollo listën / nis dokument të ri</button>}
         </div>
       </fieldset>
     </form>}
@@ -201,6 +222,12 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
       </details>
       {role !== 'Warehouse' && document.kind === 'sale' && document.status === 'posted' &&
         <InvoiceButton sale={document} />}
+      {document.credited !== undefined && document.credited > 0 && <p>Kreditnota: {money.format(document.credited)} · Mbetja: {money.format(document.balance ?? 0)}</p>}
+      {canCreate && document.status === 'draft' && <button type="button" className="secondary" disabled={busy || loading} onClick={() => edit(document)}>Ndrysho draftin</button>}
+      {(role === 'Administrator' || role === 'Accountant') && document.status === 'posted' && <>
+        <button type="button" className="secondary" onClick={() => setReturnDocument(current => current === document.id ? null : document.id)}>{returnDocument === document.id ? 'Mbyll kthimet' : 'Kthimet / kreditnotat'}</button>
+        {returnDocument === document.id && <ReturnPanel document={document} onUpdated={updated => setDocuments(current => current.map(item => item.id === updated.id ? updated : item))} />}
+      </>}
       {document.actions.length > 0 && <div className="inventory-actions" aria-label={`Veprimet për dokumentin ${document.id}`}>
         {document.actions.map(action => <button key={action} type="button" disabled={busy || loading} className={action === 'cancel' ? 'secondary' : undefined} onClick={() => void act(document.id, action)}>{actionLabels[action]}</button>)}
       </div>}

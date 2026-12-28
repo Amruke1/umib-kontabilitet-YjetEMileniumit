@@ -37,6 +37,10 @@ export type InventoryDocument = {
   }
   paid?: number
   balance?: number
+  credited?: number
+  refunded?: number
+  partyId?: number
+  draftVersion?: number
   lines: DocumentLine[]
   actions: InventoryAction[]
 }
@@ -47,19 +51,21 @@ export type StockMovement = {
   sku: string
   name: string
   documentId: number
+  returnId?: number
   date: string
   quantity: number
   unitCost?: number
   value?: number
 }
 
-type NewDocument = {
+export type NewDocument = {
   kind: DocumentKind
   requestId: string
   partyId: number
   date: string
   dueDate: string
   reference: string
+  draftVersion?: number
   lines: { productId: number; quantity: number; unitPrice?: number; vatRate: number }[]
 }
 
@@ -77,6 +83,27 @@ export function getDocument(id: number) {
 
 export function createDocument(input: NewDocument) {
   return apiRequest<InventoryDocument>('/api/documents', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  })
+}
+
+export function editDocument(id: number, input: NewDocument) {
+  return apiRequest<InventoryDocument>(`/api/documents/${id}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  })
+}
+
+export type ReturnNote = {
+  id: number; documentId: number; date: string; reference: string; net: number; vat: number;
+  total: number; refund: number; refundMethod: 'cash' | 'bank' | null;
+  lines: { productId: number; quantity: number; net: number; vat: number; vatRate: number }[]
+}
+export function getReturns(id: number, signal?: AbortSignal) {
+  return apiRequest<ReturnNote[]>(`/api/documents/${id}/returns`, { signal })
+}
+export function postReturn(id: number, input: { requestId: string; date: string; reference: string;
+  refundMethod: 'cash' | 'bank' | null; lines: { productId: number; quantity: number }[] }) {
+  return apiRequest<ReturnNote>(`/api/documents/${id}/returns`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
   })
 }

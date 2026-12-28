@@ -16,6 +16,8 @@ Për blerjet dhe porositë, ekzekuto një herë `Database/erp-stock-workflow.sql
 
 Pas migrimit `erp-stock-workflow.sql`, ekzekuto `Database/erp-document-lines.sql` një herë. Ky migrim shton tabelën e dhjetë `erp.document_lines`, verifikon dokumentet historike dhe heq kolonën e vjetër `LinesJson`. Lexo [udhëzimin e migrimit](phase-1-document-lines.md) përpara ekzekutimit.
 
+Për instalime të reja lokale, ekzekuto edhe `Database/erp-final-workflow.sql` pas skriptit të rreshtave. Për instalimet ekzistuese online, migrimi i backend-it aplikon të njëjtën strukturë për çdo biznes.
+
 Në prodhim përgatit backup ose pikë rikthimi, provo skriptet në databazë prove dhe aplikoji para deploy-it të API-së. `/health/ready` verifikon qasjen te klientët, përdoruesit, katalogu dhe struktura e dokumenteve. Faqja dhe API-ja në Render përdorin të njëjtin host HTTPS.
 
 ## Produktet dhe furnitorët
@@ -43,3 +45,10 @@ Testet e integrimit ekzekutohen në GitHub me PostgreSQL të përkohshëm. Për 
 Për provë në faqe, hyr si administrator. Te **Produktet** provo krijimin me SKU unik dhe të njëjtën SKU për herë të dytë. Te **Furnitorët** provo një email të pavlefshëm dhe një të vlefshëm. Pas ruajtjes, rifresko faqen dhe kontrollo regjistrimet. Me rolin Magazinier, kontrollo që tabela e produkteve tregon vetëm të dhënat e katalogut dhe sasitë.
 
 Për backup të plotë në zhvillim, përdor pgAdmin **Backup** me formatin **Custom** dhe provo **Restore** në një databazë tjetër. Backup-i përmban të dhëna biznesi dhe hash-e fjalëkalimesh. Ruaje privatisht.
+
+## Kthimet, draftet dhe TVSH-ja
+
+- Draftet ndryshohen para rezervimit ose konfirmimit. Pas postimit, dokumenti mbetet historik.
+- Administratori dhe kontabilisti mund të postojnë kreditnota të plota ose të pjesshme nga dokumenti i postuar. Kreditnota përdor çmimet, sasinë dhe TVSH-në e dokumentit origjinal. Shitjet e kthyera rikthejnë koston origjinale në stok; kthimet te furnitori përdorin vlerësimin mesatar aktual dhe regjistrojnë diferencën e kostos në llogarinë 5300.
+- Kreditnota zvogëlon borxhin. Nëse shuma e paguar tejkalon detyrimin e korrigjuar, teprica evidentohet si rimbursim në arkë ose bankë. Sistemi nuk dërgon para.
+- Raporti i TVSH-së te Raportet financiare paraqet normat 0%, 8% dhe 18%, TVSH-në e shitjeve dhe blerjeve, kreditnotat dhe pajtimin me llogaritë kontabël për intervalin e zgjedhur. Është raport demonstrues.

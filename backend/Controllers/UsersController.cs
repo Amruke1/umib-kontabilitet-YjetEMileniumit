@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using MiniERP.Data;
 using MiniERP.Models;
@@ -14,7 +15,7 @@ namespace MiniERP.Controllers;
 [RequestSizeLimit(8192)]
 [Authorize(Policy = AccessPolicies.Administration)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class UsersController(UserManager<ApplicationUser> users, AuthDbContext db) : ControllerBase
+public sealed class UsersController(UserManager<ApplicationUser> users, AuthDbContext db, PasswordRecovery recovery) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get()
@@ -75,8 +76,30 @@ public sealed class UsersController(UserManager<ApplicationUser> users, AuthDbCo
         }
         var revoked = await users.UpdateSecurityStampAsync(user);
         if (!revoked.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(revoked)));
+        var removedRecovery = await recovery.Revoke(user);
+        if (!removedRecovery.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(removedRecovery)));
         await transaction.CommitAsync();
         return Ok(new UserSummary(user.Id, user.UserName!, user.DisplayName, input.Role, user.IsActive));
+    }
+
+    [HttpPost("{id:int}/recovery-code")]
+    [EnableRateLimiting("authentication")]
+    public async Task<IActionResult> RecoveryCode(int id, RecoveryCodeRequest input)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+        if (!await IsCurrentAdministrator()) return Forbid();
+        var administrator = await users.GetUserAsync(User);
+        if (administrator is null || !await users.CheckPasswordAsync(administrator, input.CurrentPassword))
+            return BadRequest(new ProblemDetails { Detail = "Fjalëkalimi aktual nuk është i saktë." });
+        var user = await users.FindByIdAsync(id.ToString());
+        if (user is null || user.WorkspaceId != WorkspaceId) return NotFound();
+        if (!user.IsActive || await users.IsInRoleAsync(user, AppRoles.Administrator))
+            return BadRequest(new ProblemDetails { Detail = "Kodi i stafit lejohet vetëm për llogaritë aktive të roleve të tjera." });
+        var code = await recovery.Issue(user);
+        if (code is null) return Problem("Kodi nuk u krijua. Provoni përsëri.");
+        await tx.CommitAsync();
+        return Ok(new { code });
     }
 
     private async Task<bool> IsCurrentAdministrator()

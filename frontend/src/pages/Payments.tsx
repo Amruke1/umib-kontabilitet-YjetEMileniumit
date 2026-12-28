@@ -2,9 +2,10 @@ import { NumericInput } from '../NumericInput'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest } from '../api/http'
+import { visiblePaymentDocuments } from '../paymentDocuments'
 import './inventory.css'
 
-type Document = { id: number; kind: 'sale' | 'purchase'; partyName: string; reference: string; date: string; dueDate: string; total: number; paid: number; balance: number }
+type Document = { id: number; kind: 'sale' | 'purchase'; partyName: string; reference: string; date: string; dueDate: string; total: number; paid: number; balance: number; credited: number; refunded: number }
 type Payment = { id: number; documentId: number; date: string; amount: number; method: 'cash' | 'bank'; reference: string; reversed: boolean }
 const money = new Intl.NumberFormat('sq-XK', { style: 'currency', currency: 'EUR' })
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` }
@@ -15,6 +16,7 @@ export default function Payments({ initialDocumentId }: { initialDocumentId?: nu
   const [kind, setKind] = useState<'sale' | 'purchase'>('sale')
   const [documents, setDocuments] = useState<Document[]>([])
   const [selected, setSelected] = useState<number | null>(initialDocumentId ?? null)
+  const [selectedDocument, setSelectedDocument] = useState<Document | null>(null)
   const [history, setHistory] = useState<Payment[]>([])
   const [date, setDate] = useState(today)
   const [amount, setAmount] = useState('')
@@ -24,19 +26,19 @@ export default function Payments({ initialDocumentId }: { initialDocumentId?: nu
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(initialDocumentId !== undefined)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [more, setMore] = useState(false)
   const [historyMore, setHistoryMore] = useState(false)
-  const current = documents.find(d => d.id === selected)
+  const current = selectedDocument?.id === selected ? selectedDocument : documents.find(d => d.id === selected)
+  const visibleDocuments = visiblePaymentDocuments(documents, selectedDocument, kind)
 
   useEffect(() => {
     const controller = new AbortController()
     apiRequest<Document[]>(`/api/payments/documents?kind=${kind}`, { signal: controller.signal }).then(rows => {
       if (controller.signal.aborted) return
       setDocuments(rows); setMore(rows.length === 50)
-      setSelected(old => old !== null && rows.some(d => d.id === old) ? old : null)
     }).catch(reason => { if (!controller.signal.aborted) setError(errorMessage(reason)) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
@@ -44,8 +46,15 @@ export default function Payments({ initialDocumentId }: { initialDocumentId?: nu
   useEffect(() => {
     const controller = new AbortController()
     if (selected !== null) {
-      apiRequest<Payment[]>(`/api/payments/document/${selected}`, { signal: controller.signal }).then(rows => {
-        if (!controller.signal.aborted) { setHistory(rows); setHistoryMore(rows.length === 50) }
+      Promise.all([
+        apiRequest<Payment[]>(`/api/payments/document/${selected}`, { signal: controller.signal }),
+        apiRequest<Document>(`/api/payments/documents/${selected}`, { signal: controller.signal }),
+      ]).then(([rows, document]) => {
+        if (!controller.signal.aborted) {
+          setHistory(rows); setHistoryMore(rows.length === 50)
+          setSelectedDocument(document)
+          setDate(value => value < document.date ? document.date : value)
+        }
       }).catch(reason => { if (!controller.signal.aborted) setError(errorMessage(reason)) })
         .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false) })
     }
@@ -54,13 +63,13 @@ export default function Payments({ initialDocumentId }: { initialDocumentId?: nu
 
   function reload() { setLoading(true); setHistoryLoading(selected !== null); setHistory([]); setRefresh(v => v + 1) }
   function choose(d: Document) {
-    setSelected(d.id); setHistory([]); setHistoryLoading(d.id !== selected); setHistoryMore(false)
+    setSelected(d.id); setSelectedDocument(d); setHistory([]); setHistoryLoading(d.id !== selected); setHistoryMore(false)
     setDate(today() < d.date ? d.date : today()); setAmount(''); setReference(''); setRequestId(crypto.randomUUID()); setError(''); setMessage('')
     if (d.id === selected) { setHistoryLoading(true); setRefresh(v => v + 1) }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!current || busy || loading) return
+    if (!current || busy || loading || historyLoading) return
     setBusy(true); setError(''); setMessage('')
     try {
       const payment = await post<Payment>('/api/payments', { requestId, documentId: current.id, date, amount: Number(amount), method, reference })
@@ -94,23 +103,24 @@ export default function Payments({ initialDocumentId }: { initialDocumentId?: nu
     <div className="page-heading"><div><h1>Pagesat</h1><p>Arkëtimet, pagesat e furnitorëve dhe detyrimet e mbetura.</p></div></div>
     <section className="panel inventory-document">
       <div className="inventory-actions">
-        <button type="button" className={kind === 'sale' ? undefined : 'secondary'} disabled={busy} onClick={() => { if(kind !== 'sale') { setKind('sale'); setSelected(null); setDocuments([]); setHistory([]); setLoading(true); setError(''); setMessage('') } }}>Arkëtimet nga klientët</button>
-        <button type="button" className={kind === 'purchase' ? undefined : 'secondary'} disabled={busy} onClick={() => { if(kind !== 'purchase') { setKind('purchase'); setSelected(null); setDocuments([]); setHistory([]); setLoading(true); setError(''); setMessage('') } }}>Pagesat e furnitorëve</button>
+        <button type="button" className={kind === 'sale' ? undefined : 'secondary'} disabled={busy} onClick={() => { if(kind !== 'sale') { setKind('sale'); setSelected(null); setSelectedDocument(null); setDocuments([]); setHistory([]); setHistoryLoading(false); setLoading(true); setError(''); setMessage('') } }}>Arkëtimet nga klientët</button>
+        <button type="button" className={kind === 'purchase' ? undefined : 'secondary'} disabled={busy} onClick={() => { if(kind !== 'purchase') { setKind('purchase'); setSelected(null); setSelectedDocument(null); setDocuments([]); setHistory([]); setHistoryLoading(false); setLoading(true); setError(''); setMessage('') } }}>Pagesat e furnitorëve</button>
         <button type="button" className="secondary" disabled={busy || loading} onClick={reload}>Rifresko</button>
       </div>
     </section>
     {error && <p className="message error" role="alert">{error}</p>}
     {message && <p className="message success" role="status">{message}</p>}
     {loading && <p role="status">Duke ngarkuar dokumentet…</p>}
-    {!loading && !documents.length && <p className="empty">Nuk ka dokumente të postuara. Posto një blerje ose shitje për të vazhduar.</p>}
-    {documents.length > 0 && <div className="inventory-list">{documents.map(d => <article className="panel inventory-document" key={d.id}>
+    {!loading && !visibleDocuments.length && <p className="empty">Nuk ka dokumente të postuara. Posto një blerje ose shitje për të vazhduar.</p>}
+    {visibleDocuments.length > 0 && <div className="inventory-list">{visibleDocuments.map(d => <article className="panel inventory-document" key={d.id}>
       <header><div><h2>#{d.id} · {d.partyName}</h2><p>{d.reference} · {d.date} · Afati {d.dueDate}</p></div><span className="count">{d.balance === 0 ? 'Paguar' : d.paid > 0 ? 'Pjesërisht' : 'Pa paguar'}</span></header>
       <div className="inventory-fields" style={{ marginTop: 12 }}><span>Totali: <strong>{money.format(d.total)}</strong></span><span>Paguar: <strong>{money.format(d.paid)}</strong></span><span>Mbetja: <strong>{money.format(d.balance)}</strong></span></div>
+      {d.credited > 0 && <p>Kreditnota: {money.format(d.credited)} · Rimbursuar: {money.format(d.refunded)}</p>}
       <div className="inventory-actions"><button type="button" className="secondary" disabled={busy || loading} onClick={() => choose(d)}>{selected === d.id ? 'Rifresko detajet' : 'Hap pagesat'}</button></div>
       {selected === d.id && <div style={{ marginTop: 16 }}>
         <form className="customer-form inventory-form" onSubmit={submit}>
           <h2>Pagesë e re · Dokumenti #{d.id}</h2>
-          <fieldset disabled={busy || loading}>
+          <fieldset disabled={busy || loading || historyLoading}>
             <div className="inventory-fields">
               <label>Data e pagesës / kundërregjistrimit<input type="date" required min={d.date} value={date} onChange={e => setDate(e.target.value)} /></label>
               <label>Shuma (€)<NumericInput type="number" required min="0.01" max={d.balance} step="0.01" value={amount} disabled={d.balance <= 0} onChange={e => setAmount(e.target.value)} /></label>

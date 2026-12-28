@@ -4,6 +4,8 @@ public sealed class InventoryDocument
 {
     public int Id { get; set; }
     public Guid? RequestId { get; set; }
+    public string? RequestFingerprint { get; set; }
+    public int DraftVersion { get; set; }
     public string Kind { get; set; } = string.Empty;
     public string Status { get; set; } = "draft";
     public int? CustomerId { get; set; }
@@ -38,6 +40,7 @@ public sealed class StockMovement
     public int Id { get; set; }
     public int ProductId { get; set; }
     public int DocumentId { get; set; }
+    public int? ReturnId { get; set; }
     public DateOnly Date { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitCost { get; set; }

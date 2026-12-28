@@ -112,3 +112,8 @@ PUT /api/auth/profile përditëson vetëm emrin e përdoruesit të autentikuar d
 Demonstrimi publik është hequr. Çdo hyrje në hapësirën e punës kërkon sesion të vlefshëm, edhe me `?demo=1`. Llogaria ekzistuese e testimit nuk ndryshohet ose fshihet nga ky përditësim.
 
 `Auth__AllowTesterRegistration` kontrollon butonin Krijo llogari. Kur aktivizohet, çdo regjistrim publik krijon një biznes të ri me administratorin e vet. Vlera e parazgjedhur është `false` për instalimet që përdorin kodin privat. [Konfigurimi i biznesit](client-onboarding.md)
+# Rikuperimi i fjalëkalimit
+
+Në profilin e llogarisë, krijoni një kod rikuperimi duke konfirmuar fjalëkalimin aktual. Ruajeni kodin privatisht. Për ta përdorur, në faqen e hyrjes zgjidhni **Harruat fjalëkalimin?**, vendosni identifikuesin, kodin dhe fjalëkalimin e ri. Kodi është njëpërdorimësh. Krijimi i një kodi të ri ose ndryshimi i fjalëkalimit e çaktivizon kodin e mëparshëm.
+
+Administratori mund të krijojë kod për një punonjës aktiv të biznesit të vet (Shitës, Kontabilist ose Magazinier), pasi të konfirmojë fjalëkalimin e vet. Kodi dorëzohet privatisht dhe nuk ruhet në Trello. Administratorët ruajnë kodin e tyre të rikuperimit në profil; pa kod, rikuperimi i një administratori kërkon ndërhyrje të autorizuar të mirëmbajtësit. Nuk nevojitet shërbim email-i.

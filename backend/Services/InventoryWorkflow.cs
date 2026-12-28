@@ -1,4 +1,6 @@
 using System.Data;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniERP.Data;
 using MiniERP.Models;
@@ -20,27 +22,25 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
     {
         ValidateKind(kind);
         if (!CanRead(role, kind)) throw Forbidden();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var query = db.Documents.AsNoTracking().Include(document => document.Lines).Where(document => document.Kind == kind);
         if (beforeId is not null) query = query.Where(document => document.Id < beforeId);
         var documents = await query.OrderByDescending(document => document.Id).Take(PageSize).ToListAsync(ct);
         var postedIds = documents.Where(document => CanSeePaymentTotal(document, role)).Select(document => document.Id).ToArray();
-        var paid = postedIds.Length == 0 ? new Dictionary<int, decimal>() :
-            await db.Payments.AsNoTracking().Where(payment => !payment.Reversed && postedIds.Contains(payment.DocumentId))
-                .GroupBy(payment => payment.DocumentId)
-                .Select(group => new { Id = group.Key, Amount = group.Sum(payment => payment.Amount) })
-                .ToDictionaryAsync(group => group.Id, group => group.Amount, ct);
+        var paid = await DocumentSettlement.Load(db, postedIds, ct);
         return documents.Select(document => View(document, role, ReadLines(document),
             CanSeePaymentTotal(document, role) ? paid.GetValueOrDefault(document.Id) : null)).ToArray();
     }
 
     public async Task<InventoryDocumentView> Get(int id, string role, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var document = await VisibleDocuments(role).AsNoTracking().Include(document => document.Lines).SingleOrDefaultAsync(item => item.Id == id, ct);
         if (document is null) throw Missing();
         return View(document, role, ReadLines(document), await Paid(document, role, ct));
     }
 
-    public async Task<InventoryDocumentResult> Create(NewInventoryDocument input, string role, CancellationToken ct)
+    private static NewInventoryLine[] Validate(NewInventoryDocument input, string role)
     {
         ValidateKind(input.Kind);
         if (!CanCreate(role, input.Kind)) throw Forbidden();
@@ -59,7 +59,13 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             if (line.ProductId < 1 || line.Quantity is <= 0 or > MaxLineQuantity || Round4(line.Quantity) != line.Quantity)
                 throw Invalid("Sasia duhet të jetë pozitive, me deri në katër shifra dhjetore.");
         }
+        return lines;
+    }
 
+    public async Task<InventoryDocumentResult> Create(NewInventoryDocument input, string role, CancellationToken ct)
+    {
+        var lines = Validate(input, role);
+        var fingerprint = Fingerprint(input, lines);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -67,56 +73,21 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
                 .SingleOrDefaultAsync(document => document.RequestId == input.RequestId, ct);
             if (existing is not null)
             {
-                if (existing.Kind != input.Kind) throw Conflict("Ky identifikues është përdorur për një dokument tjetër.");
+                if (existing.RequestFingerprint is { } original ? original != fingerprint : !MatchesLegacy(existing, input, lines))
+                    throw Conflict("Ky identifikues është përdorur me të dhëna të tjera. Rifreskoni dokumentet para se të krijoni një dokument të ri.");
                 return new InventoryDocumentResult(View(existing, role, ReadLines(existing), await Paid(existing, role, ct)), false);
             }
-
-            var party = await PartyName(input.Kind, input.PartyId, ct);
-            var ids = lines.Select(line => line.ProductId).ToArray();
-            var products = await db.Products.AsNoTracking()
-                .Where(product => ids.Contains(product.Id) && product.Active).ToDictionaryAsync(product => product.Id, ct);
-            if (products.Count != lines.Length) throw Invalid("Zgjidhni produkte aktive nga katalogu.");
-
-            var snapshots = lines.Select(line => Snapshot(line, products[line.ProductId], input.Kind)).ToArray();
-            var vatNumber = await VatNumber(ct);
-            if (vatNumber is null && lines.Any(l => l.VatRate != 0))
-                throw Invalid("Plotësoni numrin e TVSH-së në profilin e biznesit.");
-            if (vatNumber is not null && input.Kind == Sale && lines.Any(l => l.VatRate == 0))
-                throw Invalid("Për shitjet e tatueshme zgjidhni normën 8% ose 18%.");
-            var net = snapshots.Sum(line => line.Amount!.Value);
-            var vat = snapshots.Sum(line => line.VatAmount!.Value);
-            var total = net + vat;
-            if (total > MaxMoney) throw Invalid("Shuma e dokumentit tejkalon kufirin e lejuar.");
             var created = new InventoryDocument
             {
                 RequestId = input.RequestId,
-                Kind = input.Kind,
-                CustomerId = input.Kind == Sale ? input.PartyId : null,
-                SupplierId = input.Kind == Purchase ? input.PartyId : null,
-                PartyName = party,
-                Date = input.Date,
-                DueDate = input.DueDate,
-                Reference = input.Reference.Trim(),
-                Lines = snapshots.Select((line, index) => new InventoryDocumentLine
-                {
-                    LineNumber = index + 1,
-                    ProductId = line.ProductId,
-                    Sku = line.Sku,
-                    Name = line.Name,
-                    Quantity = line.Quantity,
-                    UnitPrice = line.UnitPrice!.Value,
-                    VatRate = line.VatRate!.Value,
-                    Amount = line.Amount!.Value
-                }).ToList(),
-                VatNumber = vatNumber,
-                Net = net,
-                Vat = vat,
-                Total = total
+                RequestFingerprint = fingerprint,
+                Kind = input.Kind
             };
+            await Populate(created, input, lines, ct);
             db.Documents.Add(created);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            return new InventoryDocumentResult(View(created, role, snapshots), true);
+            return new InventoryDocumentResult(View(created, role, ReadLines(created)), true);
         }
         catch (Exception ex) when (IsConcurrentWrite(ex))
         {
@@ -127,6 +98,85 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             throw Conflict("Klienti ose furnitori ndryshoi. Rifreskoni listën dhe provoni përsëri.");
         }
     }
+
+    public async Task<InventoryDocumentView> Edit(int id, NewInventoryDocument input, string role, CancellationToken ct)
+    {
+        var lines = Validate(input, role);
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var document = await VisibleDocuments(role).Include(d => d.Lines).SingleOrDefaultAsync(d => d.Id == id, ct) ?? throw Missing();
+            if (document.Kind != input.Kind || !CanCreate(role, document.Kind)) throw Forbidden();
+            if (document.Status != Draft || document.DraftVersion != input.DraftVersion)
+                throw Conflict("Drafti është ndryshuar ose nuk është më draft. Rifreskoni listën.");
+            // Capture legacy request identity before editing it.
+            document.RequestFingerprint ??= Fingerprint(new NewInventoryDocument
+            {
+                Kind = document.Kind, PartyId = (document.CustomerId ?? document.SupplierId)!.Value,
+                Date = document.Date, DueDate = document.DueDate, Reference = document.Reference
+            }, ReadLines(document).Select(l => new NewInventoryLine(l.ProductId, l.Quantity,
+                document.Kind == Purchase ? l.UnitPrice : null, l.VatRate ?? 0)).ToArray());
+            db.DocumentLines.RemoveRange(document.Lines);
+            await db.SaveChangesAsync(ct);
+            document.Lines.Clear();
+            await Populate(document, input, lines, ct);
+            document.DraftVersion++;
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return View(document, role, ReadLines(document));
+        }
+        catch (Exception ex) when (IsConcurrentWrite(ex))
+        { throw Conflict("Drafti ndryshoi njëkohësisht. Rifreskoni dhe provoni përsëri."); }
+    }
+
+    private async Task Populate(InventoryDocument document, NewInventoryDocument input, NewInventoryLine[] lines, CancellationToken ct)
+    {
+        var party = await PartyName(input.Kind, input.PartyId, ct);
+        var ids = lines.Select(line => line.ProductId).ToArray();
+        var products = await db.Products.AsNoTracking().Where(p => ids.Contains(p.Id) && p.Active).ToDictionaryAsync(p => p.Id, ct);
+        if (products.Count != lines.Length) throw Invalid("Zgjidhni produkte aktive nga katalogu.");
+        var snapshots = lines.Select(line => Snapshot(line, products[line.ProductId], input.Kind)).ToArray();
+        var vatNumber = await VatNumber(ct);
+        if (vatNumber is null && lines.Any(l => l.VatRate != 0))
+            throw Invalid("Plotësoni numrin e TVSH-së në profilin e biznesit.");
+        if (vatNumber is not null && input.Kind == Sale && lines.Any(l => l.VatRate == 0))
+            throw Invalid("Për shitjet e tatueshme zgjidhni normën 8% ose 18%.");
+        var net = snapshots.Sum(line => line.Amount!.Value);
+        var vat = snapshots.Sum(line => line.VatAmount!.Value);
+        if (net + vat > MaxMoney) throw Invalid("Shuma e dokumentit tejkalon kufirin e lejuar.");
+        document.CustomerId = input.Kind == Sale ? input.PartyId : null;
+        document.SupplierId = input.Kind == Purchase ? input.PartyId : null;
+        document.PartyName = party;
+        document.Date = input.Date;
+        document.DueDate = input.DueDate;
+        document.Reference = input.Reference.Trim();
+        document.VatNumber = vatNumber;
+        document.Net = net;
+        document.Vat = vat;
+        document.Total = net + vat;
+        document.Lines = snapshots.Select((line, index) => new InventoryDocumentLine
+        {
+            DocumentId = document.Id, LineNumber = index + 1, ProductId = line.ProductId,
+            Sku = line.Sku, Name = line.Name, Quantity = line.Quantity, UnitPrice = line.UnitPrice!.Value,
+            VatRate = line.VatRate!.Value, Amount = line.Amount!.Value
+        }).ToList();
+        if (document.Id != 0) db.DocumentLines.AddRange(document.Lines);
+    }
+
+    private static string Fingerprint(NewInventoryDocument input, NewInventoryLine[] lines) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            input.Kind, input.PartyId, input.Date, input.DueDate, Reference = input.Reference.Trim(),
+            Lines = lines.Select(l => new { l.ProductId, Quantity = l.Quantity.ToString("G29", System.Globalization.CultureInfo.InvariantCulture),
+                Price = input.Kind == Purchase ? l.UnitPrice?.ToString("G29", System.Globalization.CultureInfo.InvariantCulture) : null, l.VatRate })
+        })));
+
+    private static bool MatchesLegacy(InventoryDocument existing, NewInventoryDocument input, NewInventoryLine[] lines) =>
+        existing.Kind == input.Kind && (existing.CustomerId ?? existing.SupplierId) == input.PartyId &&
+        existing.Date == input.Date && existing.DueDate == input.DueDate && existing.Reference == input.Reference.Trim() &&
+        existing.Lines.Count == lines.Length && existing.Lines.OrderBy(l => l.LineNumber).Zip(lines).All(pair =>
+            pair.First.ProductId == pair.Second.ProductId && pair.First.Quantity == pair.Second.Quantity &&
+            pair.First.VatRate == pair.Second.VatRate && (existing.Kind == Sale || pair.First.UnitPrice == pair.Second.UnitPrice));
 
     public async Task<InventoryDocumentView> Change(int id, string action, string role, string actor, CancellationToken ct)
     {
@@ -219,7 +269,7 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
                       orderby movement.Id descending
                       select new StockMovementView(movement.Id, movement.ProductId, product.Sku, product.Name,
                           movement.DocumentId, movement.Date, movement.Quantity,
-                          showValue ? movement.UnitCost : null, showValue ? movement.Value : null))
+                          showValue ? movement.UnitCost : null, showValue ? movement.Value : null, movement.ReturnId))
             .Take(PageSize).ToListAsync(ct);
     }
 
@@ -348,15 +398,14 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
     private static bool CanSeePaymentTotal(InventoryDocument document, string role) =>
         role != AppRoles.Warehouse && document.Status == Posted;
 
-    private async Task<decimal?> Paid(InventoryDocument document, string role, CancellationToken ct)
+    private async Task<DocumentSettlement?> Paid(InventoryDocument document, string role, CancellationToken ct)
     {
         if (!CanSeePaymentTotal(document, role)) return null;
-        return await db.Payments.AsNoTracking().Where(payment => payment.DocumentId == document.Id && !payment.Reversed)
-            .SumAsync(payment => (decimal?)payment.Amount, ct) ?? 0m;
+        return await DocumentSettlement.For(db, document.Id, ct);
     }
 
     private static InventoryDocumentView View(InventoryDocument document, string role, IReadOnlyList<InventoryLine> lines,
-        decimal? paid = null)
+        DocumentSettlement? paid = null)
     {
         var warehouse = role == AppRoles.Warehouse;
         var actions = new[] { Reserve, Confirm, Post, Cancel }
@@ -367,7 +416,9 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             actions, warehouse ? null : document.PartyName, warehouse ? null : document.Total,
             warehouse ? null : document.Net, warehouse ? null : document.Vat, warehouse ? null : document.VatNumber,
             warehouse ? null : InvoiceSeller.Deserialize(document.SellerSnapshot),
-            warehouse ? null : paid, warehouse || paid is null ? null : document.Total - paid.Value);
+            warehouse ? null : paid?.Paid, warehouse || paid is null ? null : document.Total - paid.Credited - paid.Paid,
+            warehouse ? null : document.CustomerId ?? document.SupplierId, document.DraftVersion,
+            warehouse ? null : paid?.Credited, warehouse ? null : paid?.Refunded);
     }
 
     private static bool IsConcurrentWrite(Exception error)

@@ -16,6 +16,12 @@ export const setupAdministrator = (input: { userName: string; displayName: strin
   apiRequest<UserAccount>('/api/auth/setup', { method: 'POST', ...json(input) })
 export const changePassword = (currentPassword: string, newPassword: string) =>
   apiRequest<void>('/api/auth/password', { method: 'POST', ...json({ currentPassword, newPassword }) })
+export const issueRecoveryCode = (currentPassword: string) =>
+  apiRequest<{ code: string }>('/api/auth/recovery-code', { method: 'POST', ...json({ currentPassword }) })
+export const recoverPassword = (userName: string, code: string, newPassword: string) =>
+  apiRequest<void>('/api/auth/recover', { method: 'POST', ...json({ userName, code, newPassword }) })
+export const issueStaffRecoveryCode = (id: number, currentPassword: string) =>
+  apiRequest<{ code: string }>(`/api/users/${id}/recovery-code`, { method: 'POST', ...json({ currentPassword }) })
 export const getUsers = () => apiRequest<UserAccount[]>('/api/users')
 export const createUser = (input: { userName: string; displayName: string; password: string; role: Role }) =>
   apiRequest<UserAccount>('/api/users', { method: 'POST', ...json(input) })
