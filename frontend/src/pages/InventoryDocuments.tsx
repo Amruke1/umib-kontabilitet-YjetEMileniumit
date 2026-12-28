@@ -1,3 +1,4 @@
+import { paymentStatus } from '../paymentStatus'
 import type { BusinessProfile } from '../api/business'
 import { InvoiceButton } from '../InvoiceButton'
 import { NumericInput } from '../NumericInput'
@@ -190,7 +191,7 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
     <div className="inventory-list">{documents.map(document => <article className="panel inventory-document" key={document.id}>
       <header>
         <div><h2>#{document.id} · {document.reference}</h2><p>{document.partyName ? `${document.partyName} · ` : ''}{document.date} · Afati {document.dueDate}</p></div>
-        <span className="count document-status" data-status={document.status}>{statusLabels[document.status]}</span>
+        <span className="count document-status" data-status={document.status}>{statusLabels[document.status]}{document.status === 'posted' && document.paid != null && document.balance != null && ' · ' + paymentStatus(document, localDate()).label}</span>
       </header>
       {document.vatNumber && document.net != null && document.vat != null &&
         <p>Neto {money.format(document.net)} · TVSH {money.format(document.vat)} · Gjithsej {money.format(document.total!)}</p>}
