@@ -24,7 +24,8 @@ public static class AuthConfiguration
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             options.Lockout.MaxFailedAccessAttempts = 5;
         }).AddRoles<IdentityRole<int>>().AddEntityFrameworkStores<AuthDbContext>()
-            .AddClaimsPrincipalFactory<WorkspaceClaims>().AddSignInManager().AddDefaultTokenProviders();
+            .AddClaimsPrincipalFactory<WorkspaceClaims>().AddSignInManager().AddDefaultTokenProviders()
+            .AddUserValidator<GmailAccountValidator>();
         services.AddScoped<PasswordRecovery>();
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
