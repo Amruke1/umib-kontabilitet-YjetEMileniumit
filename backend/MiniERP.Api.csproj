@@ -16,5 +16,6 @@
     <Content Include="../Database/customers.sql" Link="Database/customers.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../Database/erp*.sql" Link="Database/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="../Database/erp-final-workflow.sql" LogicalName="MiniERP.FinalWorkflow.sql" />
+    <EmbeddedResource Include="../Database/erp-stock-counts.sql" LogicalName="MiniERP.StockCounts.sql" />
   </ItemGroup>
 </Project>

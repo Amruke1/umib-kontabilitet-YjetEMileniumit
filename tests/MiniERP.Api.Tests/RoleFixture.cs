@@ -106,6 +106,9 @@ public sealed class RoleFixture : IAsyncLifetime
             await using (var finalSchema = new NpgsqlCommand(await File.ReadAllTextAsync(
                 Path.Combine(AppContext.BaseDirectory, "Database", "erp-final-workflow.sql")), db))
                 await finalSchema.ExecuteNonQueryAsync();
+            await using (var stockCountSchema = new NpgsqlCommand(await File.ReadAllTextAsync(
+                Path.Combine(AppContext.BaseDirectory, "Database", "erp-stock-counts.sql")), db))
+                await stockCountSchema.ExecuteNonQueryAsync();
             await using (var verify = new NpgsqlCommand("""
                 SELECT count(*) FROM erp.document_lines l JOIN erp.documents d ON d."Id" = l."DocumentId"
                 JOIN erp.products p ON p."Id" = l."ProductId"

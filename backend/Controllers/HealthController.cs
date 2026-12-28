@@ -34,6 +34,8 @@ public class HealthController(AppDbContext db, AuthDbContext auth, ILogger<Healt
                 .ToArrayAsync(cancellationToken);
             await db.DocumentReturns.AsNoTracking().Select(note => note.Id).Take(1)
                 .ToArrayAsync(cancellationToken);
+            await db.StockCounts.AsNoTracking().Select(count => count.Id).Take(1).ToArrayAsync(cancellationToken);
+            await db.StockMovements.AsNoTracking().Select(movement => movement.StockCountId).Take(1).ToArrayAsync(cancellationToken);
             await auth.Database.SqlQuery<string>($"SELECT auth.gmail_mailbox({"healthcheck@gmail.com"}) AS \"Value\"")
                 .SingleAsync(cancellationToken);
             return Ok(new { status = "ready" });

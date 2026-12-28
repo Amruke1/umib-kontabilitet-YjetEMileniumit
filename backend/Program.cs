@@ -36,6 +36,7 @@ builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<InventoryWorkflow>();
 builder.Services.AddScoped<PaymentWorkflow>();
 builder.Services.AddScoped<ReturnWorkflow>();
+builder.Services.AddScoped<StockCountWorkflow>();
 builder.Services.AddScoped<WorkspaceProvisioner>();
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? (builder.Environment.IsDevelopment()

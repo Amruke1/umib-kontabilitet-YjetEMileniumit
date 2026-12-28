@@ -50,8 +50,9 @@ export type StockMovement = {
   productId: number
   sku: string
   name: string
-  documentId: number
-  returnId?: number
+  documentId: number | null
+  returnId?: number | null
+  stockCountId?: number | null
   date: string
   quantity: number
   unitCost?: number

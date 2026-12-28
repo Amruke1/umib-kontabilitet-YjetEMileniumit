@@ -42,7 +42,8 @@ public sealed class AccountingTests(RoleFixture fixture)
         Assert.Equal(25m, after.GetProperty("totalDebit").GetDecimal() - before.GetProperty("totalDebit").GetDecimal());
         Assert.Equal(25m, after.GetProperty("totalCredit").GetDecimal() - before.GetProperty("totalCredit").GetDecimal());
         Assert.Equal(after.GetProperty("totalClosingDebit").GetDecimal(), after.GetProperty("totalClosingCredit").GetDecimal());
-        Assert.Equal(14, after.GetProperty("accounts").GetArrayLength());
+        Assert.Equal(15, after.GetProperty("accounts").GetArrayLength());
+        Assert.Contains(after.GetProperty("accounts").EnumerateArray(), a => a.GetProperty("code").GetString() == "5400" && a.GetProperty("category").GetString() == "expense");
         static decimal Amount(JsonElement report, string code, string property) => report.GetProperty("accounts").EnumerateArray()
             .Single(a => a.GetProperty("code").GetString() == code).GetProperty(property).GetDecimal();
         Assert.Equal(25m, Amount(after, "5100", "debit") - Amount(before, "5100", "debit"));

@@ -52,3 +52,7 @@ Për backup të plotë në zhvillim, përdor pgAdmin **Backup** me formatin **Cu
 - Administratori dhe kontabilisti mund të postojnë kreditnota të plota ose të pjesshme nga dokumenti i postuar. Kreditnota përdor çmimet, sasinë dhe TVSH-në e dokumentit origjinal. Shitjet e kthyera rikthejnë koston origjinale në stok; kthimet te furnitori përdorin vlerësimin mesatar aktual dhe regjistrojnë diferencën e kostos në llogarinë 5300.
 - Kreditnota zvogëlon borxhin. Nëse shuma e paguar tejkalon detyrimin e korrigjuar, teprica evidentohet si rimbursim në arkë ose bankë. Sistemi nuk dërgon para.
 - Raporti i TVSH-së te Raportet financiare paraqet normat 0%, 8% dhe 18%, TVSH-në e shitjeve dhe blerjeve, kreditnotat dhe pajtimin me llogaritë kontabël për intervalin e zgjedhur. Është raport demonstrues.
+
+### Numërimi fizik (Faza 6B)
+
+Për instalime të reja, ekzekuto edhe `Database/erp-stock-counts.sql` pas `erp-final-workflow.sql`. Për databazat ekzistuese përdor migrimin e backend-it me `Database__InitializeSchema=true`; bëj kopje rezervë dhe verifiko rikthimin para përditësimit të databazës online. Shih `docs/phase-6b-stock-counts.md`.

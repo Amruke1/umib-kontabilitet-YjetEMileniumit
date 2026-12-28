@@ -20,6 +20,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpCo
     public DbSet<DocumentReturn> DocumentReturns => Set<DocumentReturn>();
     public DbSet<DocumentReturnLine> ReturnLines => Set<DocumentReturnLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AccountingPeriod> Periods => Set<AccountingPeriod>();
 
@@ -99,6 +100,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpCo
         movement.Property(value => value.Quantity).HasPrecision(18, 4);
         movement.Property(value => value.UnitCost).HasPrecision(18, 4);
         movement.Property(value => value.Value).HasPrecision(18, 4);
+
+        var count = modelBuilder.Entity<StockCount>();
+        count.ToTable("stock_counts", ErpSchema);
+        count.Property(value => value.Sku).HasMaxLength(50);
+        count.Property(value => value.Name).HasMaxLength(150);
+        count.Property(value => value.Reason).HasMaxLength(300);
+        count.Property(value => value.ExpectedStock).HasPrecision(18, 4);
+        count.Property(value => value.CountedStock).HasPrecision(18, 4);
+        count.Property(value => value.ExpectedStockValue).HasPrecision(18, 4);
+        count.Property(value => value.ValueDelta).HasPrecision(18, 4);
+        count.Property(value => value.UnitCost).HasPrecision(18, 4);
+        count.HasIndex(value => value.RequestId).IsUnique();
 
         var payment = modelBuilder.Entity<Payment>();
         payment.ToTable("payments", ErpSchema);

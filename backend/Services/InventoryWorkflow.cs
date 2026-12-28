@@ -271,7 +271,7 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
                       orderby movement.Id descending
                       select new StockMovementView(movement.Id, movement.ProductId, product.Sku, product.Name,
                           movement.DocumentId, movement.Date, movement.Quantity,
-                          showValue ? movement.UnitCost : null, showValue ? movement.Value : null, movement.ReturnId))
+                          showValue ? movement.UnitCost : null, showValue ? movement.Value : null, movement.ReturnId, movement.StockCountId))
             .Take(PageSize).ToListAsync(ct);
     }
 
