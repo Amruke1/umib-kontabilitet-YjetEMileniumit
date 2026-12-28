@@ -26,6 +26,7 @@ public static class IdentitySetup
         .ToDictionary(group => group.Key, group => group.Select(error => error.Code switch
         {
             "DuplicateUserName" => "Ky emër përdoruesi ekziston.",
+            "DuplicateGmailAccount" => "Ky Gmail është përdorur tashmë për një llogari. Hyni në llogarinë ekzistuese.",
             "InvalidUserName" => "Emri i përdoruesit përmban karaktere të palejuara.",
             "PasswordTooShort" => "Fjalëkalimi duhet të ketë të paktën 12 karaktere.",
             "PasswordMismatch" => "Fjalëkalimi aktual nuk është i saktë.",
