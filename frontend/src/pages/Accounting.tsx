@@ -16,8 +16,8 @@ const money = new Intl.NumberFormat('sq-XK', { style: 'currency', currency: 'EUR
 const errorMessage = (reason: unknown) => reason instanceof Error ? reason.message : 'Të dhënat nuk u ngarkuan.'
 const tabs: { id: Tab; label: string }[] = [{ id: 'accounts', label: 'Plani kontabël' }, { id: 'journals', label: 'Ditari kontabël' }, { id: 'trial', label: 'Bilanci provues' }, { id: 'periods', label: 'Periudhat' }, { id: 'manual', label: 'Ditari manual' }, { id: 'ledger', label: 'Libri kryesor' }, { id: 'reports', label: 'Raportet financiare' }]
 
-export default function Accounting() {
-  const [tab, setTab] = useState<Tab>('accounts')
+export default function Accounting({ initialTab = 'accounts' }: { initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab)
   const [refresh, setRefresh] = useState(0)
   return <>
     <div className="page-heading"><div><h1>Kontabiliteti</h1><p>Plani kontabël, ditari i postuar dhe kontrolli i saldove.</p></div></div>

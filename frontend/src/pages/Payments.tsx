@@ -11,10 +11,10 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const errorMessage = (reason: unknown) => reason instanceof Error ? reason.message : 'Kërkesa dështoi.'
 const post = <T,>(path: string, data: unknown) => apiRequest<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
 
-export default function Payments() {
+export default function Payments({ initialDocumentId }: { initialDocumentId?: number }) {
   const [kind, setKind] = useState<'sale' | 'purchase'>('sale')
   const [documents, setDocuments] = useState<Document[]>([])
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<number | null>(initialDocumentId ?? null)
   const [history, setHistory] = useState<Payment[]>([])
   const [date, setDate] = useState(today)
   const [amount, setAmount] = useState('')
