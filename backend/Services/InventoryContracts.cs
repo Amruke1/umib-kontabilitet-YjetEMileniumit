@@ -45,11 +45,11 @@ public sealed record InventoryDocumentView(int Id, string Kind, string Status, D
 
 public sealed record InventoryDocumentResult(InventoryDocumentView Document, bool Created);
 
-public sealed record StockMovementView(int Id, int ProductId, string Sku, string Name, int DocumentId,
+public sealed record StockMovementView(int Id, int ProductId, string Sku, string Name, int? DocumentId,
     DateOnly Date, decimal Quantity,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? UnitCost,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Value,
-    int? ReturnId = null);
+    int? ReturnId = null, int? StockCountId = null);
 
 public sealed class InventoryException(int status, string message) : Exception(message)
 {

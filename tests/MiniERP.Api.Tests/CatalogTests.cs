@@ -280,11 +280,11 @@ public sealed class CatalogTests(RoleFixture fixture)
         Assert.True(row.GetBoolean(1));
         Assert.True(row.GetBoolean(2));
 
-        // Credit notes add document_returns and return_lines to the original ten tables.
-        Assert.Equal(12L, row.GetInt64(3));
+        // Credit notes and physical inventory counts extend the original ten tables.
+        Assert.Equal(13L, row.GetInt64(3));
 
-        // The chart of accounts contains 14 baseline accounts.
-        Assert.Equal(14L, row.GetInt64(4));
+        // The chart includes the dedicated inventory adjustment account.
+        Assert.Equal(15L, row.GetInt64(4));
         Assert.True(row.GetBoolean(5));
         Assert.True(row.GetBoolean(6));
 
