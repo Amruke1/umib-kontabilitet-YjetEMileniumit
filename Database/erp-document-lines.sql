@@ -3,7 +3,9 @@
 BEGIN;
 LOCK TABLE erp.documents IN ACCESS EXCLUSIVE MODE;
 
+ALTER TABLE erp.documents ADD COLUMN IF NOT EXISTS "VatNumber" varchar(50);
 CREATE TABLE erp.document_lines (
+    "VatRate" integer NOT NULL DEFAULT 0 CHECK ("VatRate" IN (0,8,18)),
     "DocumentId" integer NOT NULL REFERENCES erp.documents("Id") ON DELETE RESTRICT,
     "LineNumber" integer NOT NULL CHECK ("LineNumber" BETWEEN 1 AND 40),
     "ProductId" integer NOT NULL REFERENCES erp.products("Id") ON DELETE RESTRICT,

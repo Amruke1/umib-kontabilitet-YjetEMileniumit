@@ -18,16 +18,21 @@ public sealed class NewInventoryDocument
     public List<NewInventoryLine?> Lines { get; init; } = [];
 }
 
-public sealed record NewInventoryLine(int ProductId, decimal Quantity, decimal? UnitPrice);
+public sealed record NewInventoryLine(int ProductId, decimal Quantity, decimal? UnitPrice, int VatRate = 0);
 
 public sealed record InventoryLine(int ProductId, string Sku, string Name, decimal Quantity,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? UnitPrice,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Amount);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Amount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? VatRate = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? VatAmount = null);
 
 public sealed record InventoryDocumentView(int Id, string Kind, string Status, DateOnly Date, DateOnly DueDate,
     string Reference, IReadOnlyList<InventoryLine> Lines, string[] Actions,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PartyName,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Total);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Total,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Net = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Vat = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VatNumber = null);
 
 public sealed record InventoryDocumentResult(InventoryDocumentView Document, bool Created);
 

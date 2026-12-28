@@ -10,6 +10,8 @@ type DocumentLine = {
   name: string
   quantity: number
   unitPrice?: number
+  vatRate?: number
+  vatAmount?: number
   amount?: number
 }
 
@@ -21,6 +23,9 @@ export type InventoryDocument = {
   dueDate: string
   reference: string
   partyName?: string
+  net?: number
+  vat?: number
+  vatNumber?: string
   total?: number
   lines: DocumentLine[]
   actions: InventoryAction[]
@@ -45,7 +50,7 @@ type NewDocument = {
   date: string
   dueDate: string
   reference: string
-  lines: { productId: number; quantity: number; unitPrice?: number }[]
+  lines: { productId: number; quantity: number; unitPrice?: number; vatRate: number }[]
 }
 
 export const inventoryPageSize = 50

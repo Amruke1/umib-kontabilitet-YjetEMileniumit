@@ -3,6 +3,7 @@ import { apiRequest } from './http'
 export type BusinessProfile = {
   id: number
   name: string
+  vatNumber?: string | null
   registrationNumber: string | null
   email: string | null
   phone: string | null

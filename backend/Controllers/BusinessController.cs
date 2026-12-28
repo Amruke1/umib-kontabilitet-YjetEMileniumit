@@ -36,6 +36,7 @@ public sealed class BusinessController(AuthDbContext db) : ControllerBase
         }
         profile.Name = input.Name.Trim();
         profile.RegistrationNumber = Clean(input.RegistrationNumber);
+        profile.VatNumber = Clean(input.VatNumber);
         profile.Email = Clean(input.Email);
         profile.Phone = Clean(input.Phone);
         profile.Address = Clean(input.Address);
@@ -55,6 +56,8 @@ public sealed class BusinessProfileRequest
     public string Name { get; init; } = string.Empty;
     [MaxLength(50)]
     public string? RegistrationNumber { get; init; }
+    [MaxLength(50), RegularExpression(@"[0-9]+")]
+    public string? VatNumber { get; init; }
     [EmailAddress, MaxLength(254)]
     public string? Email { get; init; }
     [MaxLength(30)]

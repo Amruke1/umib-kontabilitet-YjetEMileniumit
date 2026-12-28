@@ -1,3 +1,5 @@
+import type { BusinessProfile } from '../api/business'
+import { InvoiceButton } from '../InvoiceButton'
 import { NumericInput } from '../NumericInput'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -18,7 +20,7 @@ const actionLabels: Record<InventoryAction, string> = {
 }
 
 type Party = { id: number; name: string; active?: boolean }
-type FormLine = { key: number; productId: string; quantity: string; unitPrice: string }
+type FormLine = { key: number; productId: string; quantity: string; unitPrice: string; vatRate: string }
 const money = new Intl.NumberFormat('sq-XK', { style: 'currency', currency: 'EUR', maximumFractionDigits: 4 })
 
 function localDate() {
@@ -27,10 +29,10 @@ function localDate() {
 }
 
 function newLine(key: number): FormLine {
-  return { key, productId: '', quantity: '1', unitPrice: '' }
+  return { key, productId: '', quantity: '1', unitPrice: '', vatRate: '' }
 }
 
-export default function InventoryDocuments({ kind, role }: { kind: DocumentKind; role: Role }) {
+export default function InventoryDocuments({ kind, role, business }: { kind: DocumentKind; role: Role; business?: BusinessProfile | null }) {
   const purchase = kind === 'purchase'
   const canCreate = role === 'Administrator' || role === (purchase ? 'Accountant' : 'Salesperson')
   const partyLabel = purchase ? 'Furnitori' : 'Klienti'
@@ -87,6 +89,7 @@ export default function InventoryDocuments({ kind, role }: { kind: DocumentKind;
     try {
       const saved = await createDocument({ kind, requestId, partyId: Number(partyId), date, dueDate, reference,
         lines: lines.map(line => ({ productId: Number(line.productId), quantity: Number(line.quantity),
+          vatRate: business?.vatNumber ? Number(line.vatRate) : 0,
           unitPrice: purchase ? Number(line.unitPrice) : undefined })),
       })
       setDocuments(current => [saved, ...current.filter(item => item.id !== saved.id)].sort((a, b) => b.id - a.id))
@@ -153,6 +156,9 @@ export default function InventoryDocuments({ kind, role }: { kind: DocumentKind;
           <label>Data<input type="date" required value={date} onChange={event => { const next = event.target.value; setDate(next); if (dueDate < next) setDueDate(next) }} /></label>
           <label>Afati<input type="date" required min={date} value={dueDate} onChange={event => setDueDate(event.target.value)} /></label>
         </div>
+        {business?.vatNumber && <p>{purchase
+          ? 'Shënoni koston neto. Përdorni 8% ose 18% vetëm kur fatura mbështet zbritjen e plotë të TVSH-së.'
+          : 'Çmimet e katalogut janë pa TVSH. Zgjidhni normën për çdo produkt. Shitjet e liruara nuk mbështeten ende.'}</p>}
         {lines.map((line, index) => <fieldset className="inventory-line" key={line.key}>
           <legend>Rreshti {index + 1}</legend>
           <div className="inventory-line-fields">
@@ -164,6 +170,12 @@ export default function InventoryDocuments({ kind, role }: { kind: DocumentKind;
             </select></label>
             <label>Sasia<NumericInput required type="number" min="0.0001" max="1000000" step="0.0001" value={line.quantity} onChange={event => updateLine(line.key, { quantity: event.target.value })} /></label>
             {purchase && <label>Kosto/njësi (EUR)<NumericInput required type="number" min="0.0001" max="9999999999.9999" step="0.0001" value={line.unitPrice} onChange={event => updateLine(line.key, { unitPrice: event.target.value })} /></label>}
+            {business?.vatNumber && <label>TVSH<select required value={line.vatRate} onChange={event => updateLine(line.key, { vatRate: event.target.value })}>
+              <option value="" disabled>Norma</option>
+              <option value="18">18%</option>
+              <option value="8">8%</option>
+              {purchase && <option value="0">Pa TVSH</option>}
+            </select></label>}
             {lines.length > 1 && <button type="button" className="text-button" aria-label={`Hiq rreshtin ${index + 1}`} onClick={() => setLines(current => current.filter(item => item.key !== line.key))}>Hiq</button>}
           </div>
         </fieldset>)}
@@ -180,10 +192,15 @@ export default function InventoryDocuments({ kind, role }: { kind: DocumentKind;
         <div><h2>#{document.id} · {document.reference}</h2><p>{document.partyName ? `${document.partyName} · ` : ''}{document.date} · Afati {document.dueDate}</p></div>
         <span className="count document-status" data-status={document.status}>{statusLabels[document.status]}</span>
       </header>
+      {document.vatNumber && document.net != null && document.vat != null &&
+        <p>Neto {money.format(document.net)} · TVSH {money.format(document.vat)} · Gjithsej {money.format(document.total!)}</p>}
       <details><summary>Produktet ({document.lines.length}){document.total === undefined ? '' : ` · ${money.format(document.total)}`}</summary>
         <ul>{document.lines.map(line => <li key={line.productId}>{line.sku} · {line.name} × {line.quantity}
+          {!!line.vatRate && line.vatAmount != null && ` · TVSH ${line.vatRate}%: ${money.format(line.vatAmount)} · Neto`}
           {line.amount === undefined ? '' : ` · ${money.format(line.amount)}`}</li>)}</ul>
       </details>
+      {role !== 'Warehouse' && document.kind === 'sale' && document.status === 'posted' &&
+        <InvoiceButton sale={document} business={business} />}
       {document.actions.length > 0 && <div className="inventory-actions" aria-label={`Veprimet për dokumentin ${document.id}`}>
         {document.actions.map(action => <button key={action} type="button" disabled={busy || loading} className={action === 'cancel' ? 'secondary' : undefined} onClick={() => void act(document.id, action)}>{actionLabels[action]}</button>)}
       </div>}

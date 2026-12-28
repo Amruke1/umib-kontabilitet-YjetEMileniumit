@@ -8,7 +8,7 @@ using static MiniERP.Services.InventoryAccess;
 
 namespace MiniERP.Services;
 
-public sealed class InventoryWorkflow(AppDbContext db)
+public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
 {
     public const int PageSize = 50;
     private const decimal MaxMoney = 99_999_999_999_999.99m;
@@ -48,6 +48,7 @@ public sealed class InventoryWorkflow(AppDbContext db)
             throw Invalid("Secili produkt duhet të figurojë vetëm një herë në dokument.");
         foreach (var line in lines)
         {
+            if (line.VatRate is not (0 or 8 or 18)) throw Invalid("Norma e TVSH-së nuk lejohet.");
             if (line.ProductId < 1 || line.Quantity is <= 0 or > MaxLineQuantity || Round4(line.Quantity) != line.Quantity)
                 throw Invalid("Sasia duhet të jetë pozitive, me deri në katër shifra dhjetore.");
         }
@@ -70,7 +71,14 @@ public sealed class InventoryWorkflow(AppDbContext db)
             if (products.Count != lines.Length) throw Invalid("Zgjidhni produkte aktive nga katalogu.");
 
             var snapshots = lines.Select(line => Snapshot(line, products[line.ProductId], input.Kind)).ToArray();
-            var total = snapshots.Sum(line => line.Amount!.Value);
+            var vatNumber = await VatNumber(ct);
+            if (vatNumber is null && lines.Any(l => l.VatRate != 0))
+                throw Invalid("Plotësoni numrin e TVSH-së në profilin e biznesit.");
+            if (vatNumber is not null && input.Kind == Sale && lines.Any(l => l.VatRate == 0))
+                throw Invalid("Për shitjet e tatueshme zgjidhni normën 8% ose 18%.");
+            var net = snapshots.Sum(line => line.Amount!.Value);
+            var vat = snapshots.Sum(line => line.VatAmount!.Value);
+            var total = net + vat;
             if (total > MaxMoney) throw Invalid("Shuma e dokumentit tejkalon kufirin e lejuar.");
             var created = new InventoryDocument
             {
@@ -90,9 +98,12 @@ public sealed class InventoryWorkflow(AppDbContext db)
                     Name = line.Name,
                     Quantity = line.Quantity,
                     UnitPrice = line.UnitPrice!.Value,
+                    VatRate = line.VatRate!.Value,
                     Amount = line.Amount!.Value
                 }).ToList(),
-                Net = total,
+                VatNumber = vatNumber,
+                Net = net,
+                Vat = vat,
                 Total = total
             };
             db.Documents.Add(created);
@@ -133,8 +144,14 @@ public sealed class InventoryWorkflow(AppDbContext db)
             if (!CanTransition(document.Kind, document.Status, action))
                 throw Conflict("Dokumenti nuk është në statusin e duhur për këtë veprim.");
 
-            if (action == Post && document.Vat != 0)
-                throw Conflict("Kjo rrjedhë mbështet dokumente pa TVSH.");
+            if (action == Post)
+            {
+                if (document.VatNumber != await VatNumber(ct))
+                    throw Conflict("Statusi i TVSH-së ka ndryshuar. Rishikoni dokumentin.");
+                if (lines.Sum(l => l.Amount) != document.Net || lines.Sum(l => l.VatAmount) != document.Vat ||
+                    document.Total != document.Net + document.Vat)
+                    throw Conflict("Totali ose TVSH-ja nuk përputhen me rreshtat.");
+            }
             if (action == Post && await db.Periods.AsNoTracking()
                     .AnyAsync(period => period.Closed && period.Start <= document.Date && period.End >= document.Date, ct))
                 throw Conflict("Periudha e dokumentit është e mbyllur.");
@@ -216,7 +233,7 @@ public sealed class InventoryWorkflow(AppDbContext db)
         if (amount < 0.01m || amount > MaxMoney)
             throw Invalid("Shuma e secilit rresht duhet të jetë të paktën 0,01 EUR dhe brenda kufirit të lejuar.");
 
-        return new InventoryLine(product.Id, product.Sku, product.Name, line.Quantity, price, amount);
+        return new InventoryLine(product.Id, product.Sku, product.Name, line.Quantity, price, amount, line.VatRate, Tax(amount, line.VatRate));
     }
 
     private static void HoldStock(InventoryLine line, Product product)
@@ -277,9 +294,14 @@ public sealed class InventoryWorkflow(AppDbContext db)
         var source = $"document:{document.Id}";
         var entry = new List<(string Code, decimal Debit, decimal Credit)>
         {
-            (isPurchase ? "1200" : "1100", document.Total, 0),
-            (isPurchase ? "2000" : "4000", 0, document.Total)
+            (isPurchase ? "1200" : "1100", isPurchase ? document.Net : document.Total, 0),
+            (isPurchase ? "2000" : "4000", 0, isPurchase ? document.Total : document.Net)
         };
+        if (document.Vat > 0)
+        {
+            if (isPurchase) entry.Add(("1300", document.Vat, 0));
+            else entry.Add(("2100", 0, document.Vat));
+        }
         if (!isPurchase && cost > 0)
         {
             entry.Add(("5000", cost, 0));
@@ -308,7 +330,7 @@ public sealed class InventoryWorkflow(AppDbContext db)
     private static List<InventoryLine> ReadLines(InventoryDocument document) =>
         document.Lines.OrderBy(line => line.LineNumber)
             .Select(line => new InventoryLine(line.ProductId, line.Sku, line.Name,
-                line.Quantity, line.UnitPrice, line.Amount)).ToList();
+                line.Quantity, line.UnitPrice, line.Amount, line.VatRate, Tax(line.Amount, line.VatRate))).ToList();
 
     private static InventoryDocumentView View(InventoryDocument document, string role, IReadOnlyList<InventoryLine> lines)
     {
@@ -317,13 +339,14 @@ public sealed class InventoryWorkflow(AppDbContext db)
             .Where(action => CanAct(role, document.Kind, action) && CanTransition(document.Kind, document.Status, action))
             .ToArray();
         return new InventoryDocumentView(document.Id, document.Kind, document.Status, document.Date, document.DueDate,
-            document.Reference, warehouse ? lines.Select(line => line with { UnitPrice = null, Amount = null }).ToArray() : lines,
-            actions, warehouse ? null : document.PartyName, warehouse ? null : document.Total);
+            document.Reference, warehouse ? lines.Select(line => line with { UnitPrice = null, Amount = null, VatRate = null, VatAmount = null }).ToArray() : lines,
+            actions, warehouse ? null : document.PartyName, warehouse ? null : document.Total,
+            warehouse ? null : document.Net, warehouse ? null : document.Vat, warehouse ? null : document.VatNumber);
     }
 
     private static bool IsConcurrentWrite(Exception error)
     {
-        var databaseError = error as PostgresException ?? (error as DbUpdateException)?.InnerException as PostgresException;
+        var databaseError = error.GetBaseException() as PostgresException;
         return databaseError is { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected } ||
             databaseError is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "documents_request_id_key" };
     }
@@ -332,6 +355,12 @@ public sealed class InventoryWorkflow(AppDbContext db)
     {
         if (kind is not (Purchase or Sale)) throw Invalid("Zgjidhni blerje ose porosi.");
     }
+
+    private Task<string?> VatNumber(CancellationToken ct) =>
+        auth.BusinessProfiles.AsNoTracking().Where(p => p.WorkspaceId == db.WorkspaceId)
+            .Select(p => p.VatNumber).SingleOrDefaultAsync(ct);
+
+    private static decimal Tax(decimal net, int rate) => RoundMoney(net * rate / 100m);
 
     private static decimal RoundMoney(decimal amount) => decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
     private static decimal Round4(decimal quantity) => decimal.Round(quantity, 4, MidpointRounding.AwayFromZero);

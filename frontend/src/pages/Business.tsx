@@ -10,6 +10,7 @@ export default function Business({ profile, onSaved, onboarding = false }: {
   onboarding?: boolean
 }) {
   const [input, setInput] = useState<BusinessInput>({
+    vatNumber: profile?.vatNumber ?? '',
     name: profile?.name ?? '', registrationNumber: profile?.registrationNumber ?? '',
     email: profile?.email ?? '', phone: profile?.phone ?? '', address: profile?.address ?? '',
   })
@@ -43,6 +44,7 @@ export default function Business({ profile, onSaved, onboarding = false }: {
       <div className="form-fields">
         {(!onboarding || step === 0) && <>
           <label>Emri i biznesit<input name="businessName" required maxLength={150} autoComplete="organization" value={input.name} onChange={event => set('name', event.target.value)} disabled={saving} /></label>
+          <label>Numri i TVSH-së<NumericInput type="digits" maxLength={50} value={input.vatNumber ?? ''} onChange={event => set('vatNumber', event.target.value)} disabled={saving} /><small>Vetëm për bizneset e regjistruara në TVSH. Vendosni numrin e certifikatës për të aktivizuar normat. Kontrolloni çmimet neto në katalog.</small></label>
           <label>Numri i regjistrimit (opsional)<NumericInput type="digits" maxLength={50} value={input.registrationNumber ?? ''} onChange={event => set('registrationNumber', event.target.value)} disabled={saving} /></label>
         </>}
         {(!onboarding || step === 1) && <>
@@ -52,7 +54,7 @@ export default function Business({ profile, onSaved, onboarding = false }: {
         </>}
         {(!onboarding || step === 2) && <label>Valuta<input value="EUR (€)" readOnly /></label>}
       </div>
-      {onboarding && step === 2 && <dl className="setup-review">{[['Biznesi', input.name], ['Numri i regjistrimit', input.registrationNumber], ['Email', input.email], ['Telefoni', input.phone], ['Adresa', input.address]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Nuk është plotësuar'}</dd></div>)}</dl>}
+      {onboarding && step === 2 && <dl className="setup-review">{[['Biznesi', input.name], ['Numri i regjistrimit', input.registrationNumber], ['Nr. TVSH', input.vatNumber], ['Email', input.email], ['Telefoni', input.phone], ['Adresa', input.address]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Nuk është plotësuar'}</dd></div>)}</dl>}
       <div className="setup-buttons">{onboarding && step > 0 && <button type="button" className="secondary" disabled={saving} onClick={() => { setStep(value => value - 1); setError('') }}>Prapa</button>}
         <button key={onboarding ? step : 'save'} disabled={saving}>{saving ? 'Duke ruajtur…' : onboarding ? step < 2 ? 'Vazhdo' : 'Përfundo konfigurimin' : 'Ruaj të dhënat'}</button>
       </div>

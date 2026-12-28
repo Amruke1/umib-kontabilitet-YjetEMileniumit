@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="sq"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini ERP • Testet e TVSH-së</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5fb;color:#29203e;font:16px/1.5 system-ui;margin:0}main{max-width:900px;margin:5vh auto;padding:20px}strong,small{color:#6a40bd}h1{letter-spacing:-1px;margin:8px 0}section{background:white;padding:24px;border-radius:20px;margin:20px 0;border:1px solid #e5dff2}button,input{border:1px solid #ded6ed;font:inherit;border-radius:10px;padding:10px;background:white;color:inherit}button{cursor:pointer;margin:4px}button[aria-pressed=true]{background:#6740bb;color:white}input{width:110px}table{width:100%;border-collapse:collapse;text-align:right}th,td{padding:12px 6px;border-bottom:1px solid #eee}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}footer{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;margin:24px 0}output{display:block;font-size:1.25rem;font-weight:700}#state{color:#6336b4;font-weight:700}p{color:#605675}
+</style>
+<main><strong>★ miniERP　/　DEMO</strong><h1>Provo TVSH-në dhe pagesat</h1>
+<p>Shembuj lokalë me të dhëna fiktive. Nuk ruhen në kontabilitet dhe nuk dërgohen në ATK.</p>
+<nav></nav><section><small id="ref"></small><h2 id="client"></h2>
+<div class="scroll"><table><thead><tr><th>Artikulli</th><th>Sasia</th><th>Çmimi neto</th><th>Norma</th><th>TVSH</th><th>Gjithsej</th></tr></thead><tbody></tbody></table></div>
+<footer></footer><label>Paguar (€) <input id="paid" type="number" min="0" step=".01" required></label>
+<p id="state" aria-live="polite"></p><button id="reset">Rikthe shembullin</button></section>
+<small>Vetëm simulim • Shumat llogariten në cent për secilin rresht.</small></main>
+<script id="examples">
+const examples=[
+ ['E paguar','Studio Ylli',[['Çantë',2,5000,18]],11800],
+ ['Pagesë e pjesshme','Libraria Drita',[['Çantë',2,7500,18],['Libër shkollor',2,7500,8]],10000],
+ ['E papaguar','Shkolla Horizonti',[['Libër shkollor',5,1200,8]],0]
+]
+function invoice(lines,paid){
+ const rows=lines.map(([name,qty,price,rate])=>{
+  const net=qty*price,vat=Math.round(net*rate/100)
+  return {name,qty,price,rate,net,vat,total:net+vat}
+ })
+ const net=rows.reduce((s,r)=>s+r.net,0),vat=rows.reduce((s,r)=>s+r.vat,0)
+ return {rows,net,vat,total:net+vat,due:net+vat-paid}
+}
+</script>
+<script>
+const el=s=>document.querySelector(s), money=n=>(n/100).toFixed(2).replace('.',',')+' €'
+let index=0
+function render(){
+ const p=el('#paid'),v=invoice(examples[index][2],Math.round(p.valueAsNumber*100))
+ p.max=v.total/100
+ el('tbody').innerHTML=v.rows.map(r=>'<tr>'+[r.name,r.qty,money(r.price),r.rate+'%',money(r.vat),money(r.total)].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+ el('footer').innerHTML=['Neto','TVSH','Gjithsej','Për pagesë'].map((k,i)=>'<div>'+k+'<output>'+(i===3&&!p.validity.valid?'—':money([v.net,v.vat,v.total,v.due][i]))+'</output></div>').join('')
+ el('#state').textContent=!p.validity.valid?'Shkruaj një shumë nga 0 deri në '+money(v.total)+' me deri dy shifra pas presjes.':v.due===0?'E paguar':v.due===v.total?'E papaguar':'Pagesë e pjesshme'
+}
+function select(i){
+ index=i
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ el('#ref').textContent='FATURË DEMO-00'+(i+1)
+ el('#client').textContent=examples[i][1]
+ el('#paid').value=examples[i][3]/100
+ render()
+}
+examples.forEach(([label],i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>select(i);el('nav').append(b)})
+el('#reset').onclick=()=>select(index)
+el('#paid').oninput=render
+select(1)
+</script></html>

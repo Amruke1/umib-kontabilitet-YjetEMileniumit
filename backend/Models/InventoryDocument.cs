@@ -13,6 +13,7 @@ public sealed class InventoryDocument
     public DateOnly DueDate { get; set; }
     public string Reference { get; set; } = string.Empty;
     public List<InventoryDocumentLine> Lines { get; set; } = [];
+    public string? VatNumber { get; set; }
     public decimal Net { get; set; }
     public decimal Vat { get; set; }
     public decimal Total { get; set; }
@@ -26,6 +27,7 @@ public sealed class InventoryDocumentLine
     public string Sku { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public decimal Quantity { get; set; }
+    public int VatRate { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal Amount { get; set; }
 }

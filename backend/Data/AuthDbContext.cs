@@ -25,6 +25,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
             business.Property(value => value.Id).ValueGeneratedNever();
             business.Property(value => value.Name).HasMaxLength(150).IsRequired();
             business.Property(value => value.RegistrationNumber).HasMaxLength(50);
+            business.Property(value => value.VatNumber).HasMaxLength(50);
             business.Property(value => value.Email).HasMaxLength(254);
             business.Property(value => value.Phone).HasMaxLength(30);
             business.Property(value => value.Address).HasMaxLength(300);

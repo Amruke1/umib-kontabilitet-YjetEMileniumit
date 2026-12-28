@@ -314,6 +314,83 @@ public sealed class InventoryTests(RoleFixture fixture)
         Assert.Equal(60m, history[0].Amount);
     }
 
+    [IntegrationFact]
+    public async Task Mixed_vat_posts_net_inventory_and_revenue_and_gross_debts()
+    {
+        var a = await NewProduct(150m);
+        var b = await NewProduct(50m);
+        var supplier = await NewSupplier();
+        var customer = await NewCustomer();
+        var client = fixture.Admin;
+        var old = await client.GetFromJsonAsync<JsonElement>("/api/business");
+        using var configured = await Send(client, HttpMethod.Put, "/api/business",
+            new { name = "TVSH test", vatNumber = "123456789" });
+        Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
+        try
+        {
+            using var invalid = await Send(client, HttpMethod.Post, "/api/documents",
+                Request("sale", customer.Id, TestDate, new NewInventoryLine(a.Id, 1, null, 17)));
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            var purchase = await Create(client, Request("purchase", supplier.Id, TestDate,
+                new NewInventoryLine(a.Id, 1, 100m, 18), new NewInventoryLine(b.Id, 1, 25m, 8)));
+            Assert.Equal(145m, purchase.Total);
+            Assert.Equal(20m, purchase.Vat);
+            await ConfirmAndPost(client, client, purchase.Id);
+            Assert.Equal(100m, (await ReadProduct(a.Id)).StockValue);
+            var sale = await Create(client, Request("sale", customer.Id, TestDate,
+                new NewInventoryLine(a.Id, 1, null, 18), new NewInventoryLine(b.Id, 1, null, 8)));
+            Assert.Equal(200m, sale.Net);
+            Assert.Equal(31m, sale.Vat);
+            Assert.Equal(231m, sale.Total);
+            using var reserve = await Act(client, sale.Id, "reserve");
+            Assert.Equal(HttpStatusCode.OK, reserve.StatusCode);
+            await ConfirmAndPost(client, client, sale.Id);
+            var posted = await client.GetFromJsonAsync<InventoryDocumentView>($"/api/documents/{sale.Id}");
+            Assert.Equal(27m, posted!.Lines[0].VatAmount);
+            Assert.Equal(4m, posted.Lines[1].VatAmount);
+            await using var db = new NpgsqlConnection(fixture.Connection);
+            await db.OpenAsync();
+            await using var command = new NpgsqlCommand("""
+                SELECT a."Code", sum(l."Debit" - l."Credit")
+                FROM erp.journal_lines l JOIN erp.accounts a ON a."Id" = l."AccountId"
+                JOIN erp.journals j ON j."Id" = l."JournalEntryId"
+                WHERE j."Source" = ANY(@sources) GROUP BY a."Code"
+                """, db);
+            command.Parameters.AddWithValue("sources", new[] { $"document:{purchase.Id}", $"document:{sale.Id}" });
+            await using var reader = await command.ExecuteReaderAsync();
+            var sums = new Dictionary<string, decimal>();
+            while (await reader.ReadAsync()) sums.Add(reader.GetString(0), reader.GetDecimal(1));
+            Assert.Equal(20m, sums["1300"]);
+            Assert.Equal(-31m, sums["2100"]);
+            Assert.Equal(231m, sums["1100"]);
+            Assert.Equal(-145m, sums["2000"]);
+            Assert.Equal(-200m, sums["4000"]);
+            Assert.Equal(125m, sums["5000"]);
+            Assert.Equal(0m, sums.Values.Sum());
+            using var payment = await Send(client, HttpMethod.Post, "/api/payments",
+                new { requestId = Guid.NewGuid(), documentId = sale.Id, date = TestDate,
+                    amount = 231m, method = "bank", reference = "VAT receipt" });
+            Assert.Equal(HttpStatusCode.Created, payment.StatusCode);
+        }
+        finally
+        {
+            var profile = old.GetProperty("profile");
+            if (profile.ValueKind == JsonValueKind.Null)
+            {
+                await using var db = new NpgsqlConnection(fixture.Connection);
+                await db.OpenAsync();
+                await using var cleanup = new NpgsqlCommand(
+                    """DELETE FROM auth.business_profile WHERE "Name" = 'TVSH test' AND "VatNumber" = '123456789'""", db);
+                Assert.Equal(1, await cleanup.ExecuteNonQueryAsync());
+            }
+            else
+            {
+                using var reset = await Send(client, HttpMethod.Put, "/api/business", profile);
+                Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+            }
+        }
+    }
+
     private static object Request(string kind, int partyId, string date, params NewInventoryLine[] lines) =>
         new { kind, partyId, date, dueDate = date, reference = $"Test {Guid.NewGuid():N}", requestId = Guid.NewGuid(), lines };
 

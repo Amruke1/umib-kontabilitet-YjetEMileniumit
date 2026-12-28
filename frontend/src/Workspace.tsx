@@ -125,7 +125,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
         {page === 'payments' && canViewSuppliers ? <Payments />
           : page === 'accounting' && canViewSuppliers ? <Accounting />
           : user && page === 'stock' ? <StockHistory role={user.role} />
-          : user && (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments key={page} kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
+          : user && (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments business={business} key={page} kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
           : user && (page === 'products' || (page === 'suppliers' && canViewSuppliers)) ? <Catalog key={page} kind={page} role={user.role} />
           : page === 'customers' && canView ? <Customers customers={customers} setCustomers={setCustomers} loading={status === 'loading'} connected={available} retry={retry} canManage={canManage} />
           : page === 'users' && user?.role === 'Administrator' ? <Users currentUser={user} />

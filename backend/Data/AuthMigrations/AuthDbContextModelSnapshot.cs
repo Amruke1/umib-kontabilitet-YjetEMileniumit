@@ -285,6 +285,10 @@ namespace MiniERP.Api.Data.AuthMigrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("VatNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.HasKey("WorkspaceId");
 
                     b.ToTable("business_profile", "auth", t =>
