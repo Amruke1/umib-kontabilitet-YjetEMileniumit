@@ -44,7 +44,8 @@ public sealed partial class ProductsController(AppDbContext db) : ControllerBase
         return products.Select(product => new ProductResponse(
             product.Id, product.Sku, product.Name, product.Stock, product.Reserved, product.Active,
             showPrice ? product.SalePrice : null, showCost ? product.AverageCost : null,
-            showCost ? product.StockValue : null));
+            showCost ? product.StockValue : null, product.MinimumStock,
+            product.Active && product.Stock - product.Reserved <= product.MinimumStock));
     }
 
     private async Task<ActionResult<ProductResponse>> Save(int? id, ProductRequest input, CancellationToken ct)
@@ -54,6 +55,8 @@ public sealed partial class ProductsController(AppDbContext db) : ControllerBase
             ModelState.AddModelError(nameof(input.Sku), "SKU duhet të fillojë me shkronjë ose numër dhe mund të përmbajë pikë, vizë ose nënvizë.");
         if (decimal.Round(input.SalePrice, 4) != input.SalePrice)
             ModelState.AddModelError(nameof(input.SalePrice), "Çmimi mund të ketë deri në katër shifra dhjetore.");
+        if (input.MinimumStock is decimal minimum && decimal.Round(minimum, 4) != minimum)
+            ModelState.AddModelError(nameof(input.MinimumStock), "Stoku minimal mund të ketë deri në katër shifra dhjetore.");
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var product = id is null ? new Product() : await db.Products.FindAsync([id.Value], ct);
@@ -62,6 +65,8 @@ public sealed partial class ProductsController(AppDbContext db) : ControllerBase
         product.Name = input.Name.Trim();
         product.SalePrice = input.SalePrice;
         product.Active = input.Active;
+        // Old clients may omit this field; editing other fields must not reset an existing threshold.
+        if (input.MinimumStock is decimal threshold) product.MinimumStock = threshold;
         if (id is null) db.Products.Add(product);
         try
         {
@@ -74,7 +79,8 @@ public sealed partial class ProductsController(AppDbContext db) : ControllerBase
         }
 
         var result = new ProductResponse(product.Id, product.Sku, product.Name, product.Stock,
-            product.Reserved, product.Active, product.SalePrice, product.AverageCost, product.StockValue);
+            product.Reserved, product.Active, product.SalePrice, product.AverageCost, product.StockValue,
+            product.MinimumStock, product.Active && product.Stock - product.Reserved <= product.MinimumStock);
         return id is null ? Created($"/api/products/{product.Id}", result) : Ok(result);
     }
 
@@ -91,10 +97,14 @@ public sealed class ProductRequest
     [Range(typeof(decimal), "0.0001", "9999999999.9999", ParseLimitsInInvariantCulture = true,
         ErrorMessage = "Shkruani një çmim pozitiv brenda kufirit të lejuar.")]
     public decimal SalePrice { get; init; }
+    [Range(typeof(decimal), "0", "9999999999.9999", ParseLimitsInInvariantCulture = true,
+        ErrorMessage = "Shkruani një stok minimal nga zero deri në kufirin e lejuar.")]
+    public decimal? MinimumStock { get; init; }
     public bool Active { get; init; } = true;
 }
 
 public sealed record ProductResponse(int Id, string Sku, string Name, decimal Stock, decimal Reserved, bool Active,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? SalePrice,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? AverageCost,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? StockValue);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? StockValue,
+    decimal MinimumStock, bool NeedsRestock);

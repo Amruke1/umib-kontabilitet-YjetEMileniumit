@@ -25,9 +25,9 @@ public class HealthController(AppDbContext db, AuthDbContext auth, ILogger<Healt
                 .Take(1).ToArrayAsync(cancellationToken);
             await auth.BusinessProfiles.AsNoTracking().Select(business => business.Id)
                 .Take(1).ToArrayAsync(cancellationToken);
-            await db.Products.AsNoTracking().Select(product => product.Id).Take(1)
-                .Concat(db.Suppliers.AsNoTracking().Select(supplier => supplier.Id).Take(1))
+            await db.Products.AsNoTracking().Select(product => new { product.Id, product.MinimumStock }).Take(1)
                 .ToArrayAsync(cancellationToken);
+            await db.Suppliers.AsNoTracking().Select(supplier => supplier.Id).Take(1).ToArrayAsync(cancellationToken);
             await db.Documents.AsNoTracking().Select(document => new { document.RequestId, document.SellerSnapshot }).Take(1)
                 .ToArrayAsync(cancellationToken);
             await db.DocumentLines.AsNoTracking().Select(line => line.DocumentId).Take(1)

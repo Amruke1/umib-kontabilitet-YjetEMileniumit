@@ -64,6 +64,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpCo
         product.Property(value => value.Reserved).HasPrecision(18, 4);
         product.Property(value => value.AverageCost).HasPrecision(18, 4);
         product.Property(value => value.StockValue).HasPrecision(18, 4);
+        product.Property(value => value.MinimumStock).HasPrecision(18, 4);
 
         var supplier = modelBuilder.Entity<Supplier>();
         supplier.ToTable("suppliers", ErpSchema);

@@ -37,6 +37,8 @@ CREATE TABLE erp.products (
         CHECK ("AverageCost" >= 0),
     "StockValue" numeric(18,4) NOT NULL DEFAULT 0
         CHECK ("StockValue" >= 0),
+    "MinimumStock" numeric(18,4) NOT NULL DEFAULT 0
+        CHECK ("MinimumStock" >= 0 AND "MinimumStock" <= 9999999999.9999),
     "Active" boolean NOT NULL DEFAULT true
 );
 

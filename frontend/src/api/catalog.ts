@@ -14,6 +14,8 @@ export type Product = {
   name: string
   stock: number
   reserved: number
+  minimumStock: number
+  needsRestock: boolean
   salePrice?: number
   averageCost?: number
   stockValue?: number
@@ -22,7 +24,7 @@ export type Product = {
 
 export type CatalogKind = 'products' | 'suppliers'
 
-type ProductInput = { name: string; sku: string; salePrice: number; active: boolean }
+type ProductInput = { name: string; sku: string; salePrice: number; minimumStock: number; active: boolean }
 type SupplierInput = { name: string; email: string; phone: string; active: boolean }
 
 export function getCatalog(kind: CatalogKind, signal: AbortSignal) {

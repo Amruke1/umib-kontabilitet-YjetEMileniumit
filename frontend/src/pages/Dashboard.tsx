@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../api/http'
 import { getDocuments } from '../api/inventory'
 import type { InventoryDocument } from '../api/inventory'
+import type { Product } from '../api/catalog'
 import Icon from '../Icon'
 import { AnimatedCounter } from '../components/Motion'
 import type { Page } from '../navigation'
@@ -28,7 +29,7 @@ export default function Dashboard({ role, customers, customersLoading, customers
 }) {
   const finance = role === 'Administrator' || role === 'Accountant'
   const [report, setReport] = useState<Reports | null>(null)
-  const [products, setProducts] = useState<number | null>(null)
+  const [products, setProducts] = useState<Product[] | null>(null)
   const [documents, setDocuments] = useState<InventoryDocument[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [errors, setErrors] = useState<string[]>([])
@@ -41,7 +42,7 @@ export default function Dashboard({ role, customers, customersLoading, customers
     const controller = new AbortController()
     const { signal } = controller
     const tasks: [string, Promise<unknown>][] = [
-      ['Artikujt', apiRequest<unknown[]>('/api/products', { signal }).then(rows => { if (!signal.aborted) setProducts(rows.length) })],
+      ['Artikujt', apiRequest<Product[]>('/api/products', { signal }).then(rows => { if (!signal.aborted) setProducts(rows) })],
       ['Dokumentet', getDocuments('sale', undefined, signal).then(rows => { if (!signal.aborted) setDocuments(rows) })],
     ]
     if (finance) {
@@ -80,7 +81,8 @@ export default function Dashboard({ role, customers, customersLoading, customers
         {metric('Për t’u arkëtuar', report?.receivables.total ?? null, 'orders', 'yellow', 'Saldo e dokumenteve të hapura', 'payments')}
       </>}
       {role !== 'Warehouse' && metric('Klientët', customersAvailable ? customers.length : null, 'customers', 'blue', customersLoading ? 'Duke ngarkuar regjistrin…' : 'Në regjistrin e biznesit', 'customers', false)}
-      {metric('Artikujt', products, 'products', 'neutral', 'Katalogu i produkteve', 'products', false)}
+      {metric('Artikujt', products?.length ?? null, 'products', 'neutral', 'Katalogu i produkteve', 'products', false)}
+      {metric('Stok i ulët', products?.filter(product => product.needsRestock).length ?? null, 'stock', 'yellow', 'Produkte aktive në ose nën minimumin e stokut të lirë', 'products', false)}
       {!finance && metric('Dokumente të fundit', documents?.length ?? null, 'orders', 'lavender', 'Deri në 50 porosi të fundit', 'orders', false, true)}
       {!finance && <button className="bento-card yellow workflow-card" onClick={() => onNavigate('stock')}><span className="bento-icon"><Icon name="stock" /></span><span className="bento-title">Gjithçka në vendin e vet.</span><strong>Magazina</strong><span className="bento-detail">Kontrolloni gjendjen dhe lëvizjet e stokut.</span><Icon name="arrow" /></button>}
     </div>

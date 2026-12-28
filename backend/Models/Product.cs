@@ -10,5 +10,6 @@ public sealed class Product
     public decimal Reserved { get; set; }
     public decimal AverageCost { get; set; }
     public decimal StockValue { get; set; }
+    public decimal MinimumStock { get; set; }
     public bool Active { get; set; } = true;
 }

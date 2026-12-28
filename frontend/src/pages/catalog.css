@@ -13,3 +13,15 @@
   margin-top: 12px;
   margin-bottom: 0;
 }
+
+.low-stock-badge {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  color: #824405;
+  background: #fff1d1;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
