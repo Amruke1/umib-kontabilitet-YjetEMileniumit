@@ -23,14 +23,21 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
         var query = db.Documents.AsNoTracking().Include(document => document.Lines).Where(document => document.Kind == kind);
         if (beforeId is not null) query = query.Where(document => document.Id < beforeId);
         var documents = await query.OrderByDescending(document => document.Id).Take(PageSize).ToListAsync(ct);
-        return documents.Select(document => View(document, role, ReadLines(document))).ToArray();
+        var postedIds = documents.Where(document => CanSeePaymentTotal(document, role)).Select(document => document.Id).ToArray();
+        var paid = postedIds.Length == 0 ? new Dictionary<int, decimal>() :
+            await db.Payments.AsNoTracking().Where(payment => !payment.Reversed && postedIds.Contains(payment.DocumentId))
+                .GroupBy(payment => payment.DocumentId)
+                .Select(group => new { Id = group.Key, Amount = group.Sum(payment => payment.Amount) })
+                .ToDictionaryAsync(group => group.Id, group => group.Amount, ct);
+        return documents.Select(document => View(document, role, ReadLines(document),
+            CanSeePaymentTotal(document, role) ? paid.GetValueOrDefault(document.Id) : null)).ToArray();
     }
 
     public async Task<InventoryDocumentView> Get(int id, string role, CancellationToken ct)
     {
         var document = await VisibleDocuments(role).AsNoTracking().Include(document => document.Lines).SingleOrDefaultAsync(item => item.Id == id, ct);
         if (document is null) throw Missing();
-        return View(document, role, ReadLines(document));
+        return View(document, role, ReadLines(document), await Paid(document, role, ct));
     }
 
     public async Task<InventoryDocumentResult> Create(NewInventoryDocument input, string role, CancellationToken ct)
@@ -61,7 +68,7 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             if (existing is not null)
             {
                 if (existing.Kind != input.Kind) throw Conflict("Ky identifikues është përdorur për një dokument tjetër.");
-                return new InventoryDocumentResult(View(existing, role, ReadLines(existing)), false);
+                return new InventoryDocumentResult(View(existing, role, ReadLines(existing), await Paid(existing, role, ct)), false);
             }
 
             var party = await PartyName(input.Kind, input.PartyId, ct);
@@ -140,17 +147,23 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             if (document is null) throw Missing();
             if (!CanAct(role, document.Kind, action)) throw Forbidden();
             var lines = ReadLines(document);
-            if (document.Status == next) return View(document, role, lines);
+            if (document.Status == next) return View(document, role, lines, await Paid(document, role, ct));
             if (!CanTransition(document.Kind, document.Status, action))
                 throw Conflict("Dokumenti nuk është në statusin e duhur për këtë veprim.");
 
             if (action == Post)
             {
-                if (document.VatNumber != await VatNumber(ct))
+                // Serialize with business profile updates so the issued snapshot and VAT agree.
+                await db.Database.ExecuteSqlRawAsync(AccountLock.Sql, ct);
+                var profile = await auth.BusinessProfiles.AsNoTracking()
+                    .SingleOrDefaultAsync(p => p.WorkspaceId == db.WorkspaceId, ct);
+                if (document.VatNumber != profile?.VatNumber)
                     throw Conflict("Statusi i TVSH-së ka ndryshuar. Rishikoni dokumentin.");
                 if (lines.Sum(l => l.Amount) != document.Net || lines.Sum(l => l.VatAmount) != document.Vat ||
                     document.Total != document.Net + document.Vat)
                     throw Conflict("Totali ose TVSH-ja nuk përputhen me rreshtat.");
+                if (document.Kind == Sale && profile is not null)
+                    document.SellerSnapshot = InvoiceSeller.FromProfile(profile).Serialize();
             }
             if (action == Post && await db.Periods.AsNoTracking()
                     .AnyAsync(period => period.Closed && period.Start <= document.Date && period.End >= document.Date, ct))
@@ -186,7 +199,7 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             document.Status = next;
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            return View(document, role, lines);
+            return View(document, role, lines, await Paid(document, role, ct));
         }
         catch (Exception ex) when (IsConcurrentWrite(ex))
         {
@@ -332,7 +345,18 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             .Select(line => new InventoryLine(line.ProductId, line.Sku, line.Name,
                 line.Quantity, line.UnitPrice, line.Amount, line.VatRate, Tax(line.Amount, line.VatRate))).ToList();
 
-    private static InventoryDocumentView View(InventoryDocument document, string role, IReadOnlyList<InventoryLine> lines)
+    private static bool CanSeePaymentTotal(InventoryDocument document, string role) =>
+        role != AppRoles.Warehouse && document.Status == Posted;
+
+    private async Task<decimal?> Paid(InventoryDocument document, string role, CancellationToken ct)
+    {
+        if (!CanSeePaymentTotal(document, role)) return null;
+        return await db.Payments.AsNoTracking().Where(payment => payment.DocumentId == document.Id && !payment.Reversed)
+            .SumAsync(payment => (decimal?)payment.Amount, ct) ?? 0m;
+    }
+
+    private static InventoryDocumentView View(InventoryDocument document, string role, IReadOnlyList<InventoryLine> lines,
+        decimal? paid = null)
     {
         var warehouse = role == AppRoles.Warehouse;
         var actions = new[] { Reserve, Confirm, Post, Cancel }
@@ -341,7 +365,9 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
         return new InventoryDocumentView(document.Id, document.Kind, document.Status, document.Date, document.DueDate,
             document.Reference, warehouse ? lines.Select(line => line with { UnitPrice = null, Amount = null, VatRate = null, VatAmount = null }).ToArray() : lines,
             actions, warehouse ? null : document.PartyName, warehouse ? null : document.Total,
-            warehouse ? null : document.Net, warehouse ? null : document.Vat, warehouse ? null : document.VatNumber);
+            warehouse ? null : document.Net, warehouse ? null : document.Vat, warehouse ? null : document.VatNumber,
+            warehouse ? null : InvoiceSeller.Deserialize(document.SellerSnapshot),
+            warehouse ? null : paid, warehouse || paid is null ? null : document.Total - paid.Value);
     }
 
     private static bool IsConcurrentWrite(Exception error)

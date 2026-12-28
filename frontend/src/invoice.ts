@@ -1,6 +1,5 @@
 import { jsPDF } from 'jspdf'
 import { autoTable } from 'jspdf-autotable'
-import type { BusinessProfile } from './api/business'
 import type { InventoryDocument } from './api/inventory'
 
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 4 })
@@ -21,9 +20,11 @@ async function star() {
   return canvas
 }
 
-export async function createInvoice(sale: InventoryDocument, business: BusinessProfile) {
+export async function createInvoice(sale: InventoryDocument) {
+  const seller = sale.seller
   if (sale.kind !== 'sale' || sale.status !== 'posted' || !sale.partyName ||
-      !business.name || !sale.lines.length || typeof sale.total !== 'number') {
+      !seller?.name || !sale.lines.length || typeof sale.total !== 'number' ||
+      typeof sale.paid !== 'number' || typeof sale.balance !== 'number') {
     throw new Error('Porosia nuk është e plotë ose nuk është postuar.')
   }
   const taxable = !!sale.vatNumber
@@ -51,11 +52,11 @@ export async function createInvoice(sale: InventoryDocument, business: BusinessP
   font(9, true, violet)
   pdf.text('SHITËSI', 16, 45).text('KLIENTI', 116, 45)
   font(12, true)
-  let left = field(business.name, 16, 52, 90)
+  let left = field(seller.name, 16, 52, 90)
   let right = field(sale.partyName, 116, 52, 78)
   font(10)
-  for (const value of [sale.vatNumber && 'Nr. TVSH: ' + sale.vatNumber, business.registrationNumber && 'Nr. regjistrimi: ' + business.registrationNumber,
-    business.address, business.email, business.phone]) {
+  for (const value of [sale.vatNumber && 'Nr. TVSH: ' + sale.vatNumber, seller.registrationNumber && 'Nr. regjistrimi: ' + seller.registrationNumber,
+    seller.address, seller.email, seller.phone]) {
     if (value) left = field(value, 16, left + 1, 90)
   }
   right = field('Referenca: ' + sale.reference, 116, right + 2, 78)
@@ -74,6 +75,8 @@ export async function createInvoice(sale: InventoryDocument, business: BusinessP
     totals.push(['TVSH gjithsej', sale.vat!])
   }
   totals.push(['Totali (EUR)', sale.total])
+  totals.push(['Paguar deri tani (EUR)', sale.paid])
+  totals.push(['Mbetur për pagesë (EUR)', sale.balance])
   autoTable(pdf, {
     startY: Math.max(left, right + 9) + 8,
     margin: { top: 40, left: 16, right: 16, bottom: 24 },
@@ -104,6 +107,10 @@ export async function createInvoice(sale: InventoryDocument, business: BusinessP
     font(9)
     pdf.text(taxable ? 'Dokument jofiskal · Shumat në EUR · Çmimet për njësi pa TVSH.' : 'Dokument jofiskal. TVSH-ja nuk është llogaritur.', 16, 284)
     pdf.text(`Faqja ${page} / ${pages}`, 194, 284, { align: 'right' })
+    if (seller.reconstructed) {
+      font(8)
+      pdf.text('Të dhënat e shitësit janë marrë nga profili i disponueshëm gjatë përditësimit.', 16, 288)
+    }
   }
   return pdf
 }

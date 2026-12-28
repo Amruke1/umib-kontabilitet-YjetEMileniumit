@@ -27,6 +27,16 @@ export type InventoryDocument = {
   vat?: number
   vatNumber?: string
   total?: number
+  seller?: {
+    name: string
+    registrationNumber: string | null
+    email: string | null
+    phone: string | null
+    address: string | null
+    reconstructed: boolean
+  }
+  paid?: number
+  balance?: number
   lines: DocumentLine[]
   actions: InventoryAction[]
 }
@@ -59,6 +69,10 @@ export function getDocuments(kind: DocumentKind, beforeId?: number, signal?: Abo
   const query = new URLSearchParams({ kind })
   if (beforeId !== undefined) query.set('beforeId', String(beforeId))
   return apiRequest<InventoryDocument[]>(`/api/documents?${query}`, { signal })
+}
+
+export function getDocument(id: number) {
+  return apiRequest<InventoryDocument>(`/api/documents/${id}`)
 }
 
 export function createDocument(input: NewDocument) {

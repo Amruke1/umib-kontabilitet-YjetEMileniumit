@@ -1,21 +1,17 @@
 import { useState } from 'react'
-import type { BusinessProfile } from './api/business'
-import type { InventoryDocument } from './api/inventory'
+import { getDocument, type InventoryDocument } from './api/inventory'
 
-export function InvoiceButton({ sale, business }: {
-  sale: InventoryDocument
-  business?: BusinessProfile | null
-}) {
+export function InvoiceButton({ sale }: { sale: InventoryDocument }) {
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
 
   async function download() {
-    if (saving || !business) return
+    if (saving) return
     setSaving(true)
     setFailed(false)
     try {
-      const { createInvoice } = await import('./invoice')
-      const pdf = await createInvoice(sale, business)
+      const [{ createInvoice }, current] = await Promise.all([import('./invoice'), getDocument(sale.id)])
+      const pdf = await createInvoice(current)
       await pdf.save(`Fatura-${sale.id}.pdf`, { returnPromise: true })
     } catch {
       setFailed(true)
@@ -24,8 +20,7 @@ export function InvoiceButton({ sale, business }: {
     }
   }
 
-  if (business === undefined) return null
-  if (!business) return <p>Plotësoni profilin e biznesit për të shkarkuar faturën.</p>
+  if (!sale.seller) return <p>Plotësoni profilin e biznesit për të shkarkuar faturën.</p>
   return <div className="inventory-actions">
     <button type="button" className="secondary" disabled={saving} onClick={download}
       aria-label={`Shkarko faturën PDF për porosinë ${sale.id}`}>

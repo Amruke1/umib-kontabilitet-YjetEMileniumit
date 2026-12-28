@@ -200,7 +200,7 @@ export default function InventoryDocuments({ kind, role, business }: { kind: Doc
           {line.amount === undefined ? '' : ` · ${money.format(line.amount)}`}</li>)}</ul>
       </details>
       {role !== 'Warehouse' && document.kind === 'sale' && document.status === 'posted' &&
-        <InvoiceButton sale={document} business={business} />}
+        <InvoiceButton sale={document} />}
       {document.actions.length > 0 && <div className="inventory-actions" aria-label={`Veprimet për dokumentin ${document.id}`}>
         {document.actions.map(action => <button key={action} type="button" disabled={busy || loading} className={action === 'cancel' ? 'secondary' : undefined} onClick={() => void act(document.id, action)}>{actionLabels[action]}</button>)}
       </div>}
