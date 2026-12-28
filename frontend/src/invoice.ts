@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf'
 import { autoTable } from 'jspdf-autotable'
-import type { InventoryDocument } from './api/inventory'
+import type { InventoryDocument, ReturnNote } from './api/inventory'
 
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 4 })
 const euros = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
@@ -75,6 +75,11 @@ export async function createInvoice(sale: InventoryDocument) {
     totals.push(['TVSH gjithsej', sale.vat!])
   }
   totals.push(['Totali (EUR)', sale.total])
+  if (sale.credited && sale.credited > 0) {
+    totals.push(['Kreditnotat (EUR)', sale.credited])
+    totals.push(['Totali pas kreditnotave (EUR)', sale.total - sale.credited])
+    if (sale.refunded && sale.refunded > 0) totals.push(['Rimbursuar (EUR)', sale.refunded])
+  }
   totals.push(['Paguar deri tani (EUR)', sale.paid])
   totals.push(['Mbetur për pagesë (EUR)', sale.balance])
   autoTable(pdf, {
@@ -111,6 +116,45 @@ export async function createInvoice(sale: InventoryDocument) {
       font(8)
       pdf.text('Të dhënat e shitësit janë marrë nga profili i disponueshëm gjatë përditësimit.', 16, 288)
     }
+  }
+  return pdf
+}
+
+export function createCreditNote(document: InventoryDocument, note: ReturnNote) {
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
+  const id = 'K-' + String(note.id).padStart(5, '0')
+  pdf.setProperties({ title: 'Kreditnotë ' + id })
+  pdf.setFont('helvetica', 'bold').setFontSize(20).setTextColor(ink)
+  pdf.text('Kreditnotë ' + id, 16, 22)
+  pdf.setFont('helvetica', 'normal').setFontSize(11)
+  let y = 32
+  for (const field of [
+    'Dokumenti origjinal: ' + (document.kind === 'sale' ? 'F-' + String(document.id).padStart(5, '0') : 'Blerje #' + document.id),
+    'Referenca: ' + document.reference,
+    'Pala: ' + (document.partyName ?? ''),
+    ...(document.seller ? ['Shitësi: ' + document.seller.name] : []),
+    ...(document.vatNumber ? ['Nr. TVSH: ' + document.vatNumber] : []),
+    'Data: ' + date(note.date), 'Arsyeja: ' + note.reference,
+  ]) {
+    const lines = pdf.splitTextToSize(field, 178) as string[]
+    pdf.text(lines, 16, y)
+    y += lines.length * 5 + 1
+  }
+  autoTable(pdf, {
+    startY: y + 4,
+    margin: { left: 16, right: 16 },
+    head: [['Produkti', 'Sasia', 'Neto', 'Norma', 'TVSH']],
+    body: note.lines.map(line => [document.lines.find(item => item.productId === line.productId)?.name ?? String(line.productId),
+      number.format(line.quantity), euros.format(line.net), line.vatRate + '%', euros.format(line.vat)]),
+    foot: [['Neto', '', '', '', euros.format(note.net)], ['TVSH', '', '', '', euros.format(note.vat)],
+      ['Totali EUR', '', '', '', euros.format(note.total)], ['Rimbursimi EUR', '', '', '', euros.format(note.refund)]],
+    showFoot: 'lastPage',
+    headStyles: { fillColor: ink },
+    footStyles: { fillColor: violet, textColor: '#ffffff' },
+  })
+  for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
+    pdf.setPage(page).setFontSize(9)
+    pdf.text('Dokument jofiskal · Shumat në EUR', 16, 285)
   }
   return pdf
 }

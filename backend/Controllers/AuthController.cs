@@ -24,7 +24,8 @@ public sealed class AuthController(
     AuthDbContext db,
     WorkspaceProvisioner workspaces,
     IAntiforgery antiforgery,
-    IOptions<AuthSetupOptions> setup) : ControllerBase
+    IOptions<AuthSetupOptions> setup,
+    PasswordRecovery recovery) : ControllerBase
 {
     [HttpGet("csrf")]
     [AllowAnonymous]
@@ -152,11 +153,48 @@ public sealed class AuthController(
     [Authorize]
     public async Task<IActionResult> Password(ChangePasswordRequest input)
     {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
         var user = await users.GetUserAsync(User);
         if (user is not { IsActive: true }) return Unauthorized();
         var result = await users.ChangePasswordAsync(user, input.CurrentPassword, input.NewPassword);
         if (!result.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(result)));
+        var revoked = await recovery.Revoke(user);
+        if (!revoked.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(revoked)));
+        await tx.CommitAsync();
         await signIn.RefreshSignInAsync(user);
+        return NoContent();
+    }
+
+    [HttpPost("recovery-code")]
+    [Authorize]
+    [EnableRateLimiting("authentication")]
+    public async Task<IActionResult> RecoveryCode(RecoveryCodeRequest input)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+        var user = await users.GetUserAsync(User);
+        if (user is not { IsActive: true } || !await users.CheckPasswordAsync(user, input.CurrentPassword))
+            return BadRequest(new ProblemDetails { Detail = "Fjalëkalimi aktual nuk është i saktë." });
+        var code = await recovery.Issue(user);
+        if (code is null) return Problem("Kodi nuk u krijua. Provoni përsëri.");
+        await tx.CommitAsync();
+        return Ok(new { code });
+    }
+
+    [HttpPost("recover")]
+    [AllowAnonymous]
+    [EnableRateLimiting("authentication")]
+    public async Task<IActionResult> Recover(RecoverPasswordRequest input)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+        var user = await users.FindByNameAsync(input.UserName.Trim());
+        if (user is not { IsActive: true } || !await recovery.Matches(user, input.Code))
+            return BadRequest(new ProblemDetails { Detail = "Llogaria ose kodi i rikuperimit nuk është i vlefshëm." });
+        var result = await recovery.Reset(user, input.NewPassword);
+        if (!result.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(result)));
+        await tx.CommitAsync();
         return NoContent();
     }
 
@@ -203,4 +241,20 @@ public sealed class ChangePasswordRequest
     public string CurrentPassword { get; init; } = string.Empty;
     [Required, StringLength(128, MinimumLength = 12, ErrorMessage = "Fjalëkalimi duhet të ketë nga 12 deri në 128 karaktere.")]
     public string NewPassword { get; init; } = string.Empty;
+}
+
+public sealed class RecoveryCodeRequest
+{
+    [Required, MaxLength(128)]
+    public string CurrentPassword { get; init; } = "";
+}
+
+public sealed class RecoverPasswordRequest
+{
+    [Required, MaxLength(100)]
+    public string UserName { get; init; } = "";
+    [Required, StringLength(48, MinimumLength = 48)]
+    public string Code { get; init; } = "";
+    [Required, StringLength(128, MinimumLength = 12)]
+    public string NewPassword { get; init; } = "";
 }

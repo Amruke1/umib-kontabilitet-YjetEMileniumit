@@ -7,6 +7,7 @@ namespace MiniERP.Services;
 
 public sealed class NewInventoryDocument
 {
+    public int DraftVersion { get; init; }
     [Required]
     public string Kind { get; init; } = string.Empty;
     public Guid RequestId { get; init; }
@@ -36,14 +37,19 @@ public sealed record InventoryDocumentView(int Id, string Kind, string Status, D
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VatNumber = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InvoiceSeller? Seller = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Paid = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Balance = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Balance = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PartyId = null,
+    int DraftVersion = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Credited = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Refunded = null);
 
 public sealed record InventoryDocumentResult(InventoryDocumentView Document, bool Created);
 
 public sealed record StockMovementView(int Id, int ProductId, string Sku, string Name, int DocumentId,
     DateOnly Date, decimal Quantity,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? UnitCost,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Value);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Value,
+    int? ReturnId = null);
 
 public sealed class InventoryException(int status, string message) : Exception(message)
 {

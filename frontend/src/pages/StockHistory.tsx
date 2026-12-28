@@ -66,7 +66,7 @@ export default function StockHistory({ role }: { role: Role }) {
               {showValue && <><th scope="col">Kosto/njësi</th><th scope="col">Vlera</th></>}
             </tr></thead>
             <tbody>{movements.map(row => <tr key={row.id}>
-              <td>{row.date}</td><th scope="row">{row.sku} · {row.name}</th><td>#{row.documentId}</td><td>{row.quantity > 0 ? '+' : ''}{quantityFormat.format(row.quantity)}</td>
+              <td>{row.date}</td><th scope="row">{row.sku} · {row.name}</th><td>#{row.documentId}{row.returnId != null && ` · Kthimi #${row.returnId}`}</td><td>{row.quantity > 0 ? '+' : ''}{quantityFormat.format(row.quantity)}</td>
               {showValue && <><td>{money(row.unitCost)}</td><td>{money(row.value)}</td></>}
             </tr>)}</tbody>
           </table>

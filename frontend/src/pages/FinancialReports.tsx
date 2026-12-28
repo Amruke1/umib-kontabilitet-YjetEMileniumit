@@ -11,6 +11,8 @@ type Reports = {
   income: { revenue: number; cost: number; gross: number; expenses: number; profit: number; grossMargin: number | null; profitMargin: number | null; accounts: AmountRow[] }
   cashFlow: { openingCash: number; closingCash: number; operating: number; financing: number; investing: number; unclassified: number; unclassifiedCount: number; net: number; difference: number }
   receivables: OpenReport; payables: OpenReport
+  vat: { rates: { rate: number; salesNet: number; salesVat: number; purchaseNet: number; purchaseVat: number }[];
+    outputVat: number; inputVat: number; netVat: number; difference: number; outputDifference: number; inputDifference: number }
 }
 type Row = [string, number]
 const today = () => new Date().toLocaleDateString('sv-SE')
@@ -44,6 +46,10 @@ function exportReports(r: Reports) {
   rows.push(['Raporti', 'ID', 'Pala', 'Referenca', 'Data', 'Afati', 'Totali EUR', 'Paguar EUR', 'Mbetur EUR'])
   for (const [title, report] of [['Arkëtimet', r.receivables], ['Detyrimet', r.payables]] as const)
     for (const d of report.documents) rows.push([title, d.id, d.partyName, d.reference, d.date, d.dueDate, d.total, d.paid, d.balance])
+  rows.push(['TVSH', 'Norma', 'Shitje neto', 'TVSH e shitjeve', 'Blerje neto', 'TVSH e blerjeve'])
+  for (const rate of r.vat.rates) rows.push(['TVSH', rate.rate, rate.salesNet, rate.salesVat, rate.purchaseNet, rate.purchaseVat])
+  rows.push(['TVSH e pagueshme', r.vat.outputVat], ['TVSH e zbritshme', r.vat.inputVat], ['TVSH neto', r.vat.netVat],
+    ['Diferenca e TVSH-së së shitjeve', r.vat.outputDifference], ['Diferenca e TVSH-së së blerjeve', r.vat.inputDifference])
   rows.push(['Shënim', 'Rrjedha neto e parasë sipas ditarit; plani aktual nuk ka llogari investuese. Postimet e përziera mund të mbeten pa klasifikim.'])
   const blob = new Blob(['\uFEFF', rows.map(row => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -95,6 +101,14 @@ export default function FinancialReports() {
       </article>)}</div>
       <Outstanding title="Llogaritë e arkëtueshme" report={result.receivables} to={result.to} />
       <Outstanding title="Llogaritë e pagueshme" report={result.payables} to={result.to} />
+      <article className="panel report-panel"><h3>Raporti i TVSH-së</h3>
+        <p>Normat 0%, 8% dhe 18% për intervalin; kreditnotat zbriten sipas datës së kthimit.</p>
+        <div className="table-scroll"><table><thead><tr><th>Norma</th><th>Shitje neto</th><th>TVSH e shitjeve</th><th>Blerje neto</th><th>TVSH e blerjeve</th></tr></thead>
+          <tbody>{result.vat.rates.map(rate => <tr key={rate.rate}><td>{rate.rate}%</td><td>{euro.format(rate.salesNet)}</td><td>{euro.format(rate.salesVat)}</td><td>{euro.format(rate.purchaseNet)}</td><td>{euro.format(rate.purchaseVat)}</td></tr>)}</tbody></table></div>
+        <AmountTable rows={ [['TVSH e pagueshme', result.vat.outputVat], ['TVSH e zbritshme', result.vat.inputVat], ['TVSH neto', result.vat.netVat],
+          ['Diferenca e TVSH-së së shitjeve', result.vat.outputDifference], ['Diferenca e TVSH-së së blerjeve', result.vat.inputDifference]] } />
+        <p className={`message ${result.vat.outputDifference === 0 && result.vat.inputDifference === 0 ? 'success' : 'error'}`}>{result.vat.outputDifference === 0 && result.vat.inputDifference === 0 ? 'TVSH-ja përputhet me ditarin kontabël.' : 'TVSH-ja nuk përputhet me ditarin.'}</p>
+      </article>
       <p className="muted">Raporte menaxheriale për planin aktual kontabël, jo deklarata tatimore apo pasqyra të audituara. Eksporti CSV përdor presjen si ndarës dhe UTF-8.</p>
     </>}
   </section>

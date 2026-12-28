@@ -267,7 +267,9 @@ public sealed class CatalogTests(RoleFixture fixture)
                    (SELECT count(*)
                     FROM information_schema.tables
                     WHERE table_schema = 'erp'),
-                   (SELECT count(*) FROM erp.accounts)
+                   (SELECT count(*) FROM erp.accounts),
+                   to_regclass('erp.document_returns') IS NOT NULL,
+                   to_regclass('erp.return_lines') IS NOT NULL
             """, db);
 
         await using var row = await command.ExecuteReaderAsync();
@@ -278,11 +280,13 @@ public sealed class CatalogTests(RoleFixture fixture)
         Assert.True(row.GetBoolean(1));
         Assert.True(row.GetBoolean(2));
 
-        // Phase 1: document_lines increases the ERP table count to 10.
-        Assert.Equal(10L, row.GetInt64(3));
+        // Credit notes add document_returns and return_lines to the original ten tables.
+        Assert.Equal(12L, row.GetInt64(3));
 
         // The chart of accounts contains 14 baseline accounts.
         Assert.Equal(14L, row.GetInt64(4));
+        Assert.True(row.GetBoolean(5));
+        Assert.True(row.GetBoolean(6));
 
         using var ready = await fixture.Admin.GetAsync("/health/ready");
 

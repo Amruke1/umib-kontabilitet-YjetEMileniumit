@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { paymentStatus } from '../src/paymentStatus.ts'
-import { createInvoice } from '../src/invoice.ts'
+import { createCreditNote, createInvoice } from '../src/invoice.ts'
+import { visiblePaymentDocuments } from '../src/paymentDocuments.ts'
 
 const base = {
   id: 7, kind: 'sale', status: 'posted', date: '2031-01-01', dueDate: '2031-01-15',
@@ -35,4 +36,32 @@ test('PDF uses saved seller and shows current partial and full payments', async 
     assert.ok(text.includes(new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2 }).format(balance)))
     assert.ok(pdf.output('arraybuffer').byteLength > 1000)
   }
+})
+
+test('credit notes preserve original invoice totals and display refunds', async () => {
+  const returned = { ...base, paid: 0, balance: 0, credited: 118, refunded: 118 }
+  assert.equal(paymentStatus(returned, '2031-01-10').label, 'E kthyer plotësisht')
+  const pdf = await createInvoice(returned)
+  const text = pdf.internal.pages.flat().join('\n')
+  assert.match(text, /Kreditnotat/)
+  assert.match(text, /Rimbursuar/)
+  assert.match(text, /Totali pas kreditnotave/)
+  const credit = createCreditNote(base, { id: 1, documentId: base.id, date: base.date, reference: 'Kthim',
+    net: 100, vat: 18, total: 118, refund: 118, refundMethod: 'bank',
+    lines: [{ productId: 1, quantity: 1, net: 100, vat: 18, vatRate: 18 }] })
+  assert.ok(credit.output('arraybuffer').byteLength > 1000)
+  assert.match(credit.internal.pages.flat().join('\n'), /F-00007/)
+})
+
+test('an older payment document remains visible after the first page is refreshed', () => {
+  const page = Array.from({ length: 50 }, (_, index) => ({ id: 100 - index, kind: 'sale', paid: 0 }))
+  const older = { id: 15, kind: 'sale', paid: 40 }
+  const visible = visiblePaymentDocuments(page, older, 'sale')
+  assert.equal(visible[0].id, 15)
+  assert.equal(visible[0].paid, 40)
+  assert.equal(page.at(-1).id, 51)
+  const overlapping = visiblePaymentDocuments([...page, { ...older, paid: 0 }], older, 'sale')
+  assert.equal(overlapping.filter(document => document.id === 15).length, 1)
+  assert.equal(overlapping.at(-1).paid, 40)
+  assert.equal(visiblePaymentDocuments(page, older, 'purchase').length, page.length)
 })

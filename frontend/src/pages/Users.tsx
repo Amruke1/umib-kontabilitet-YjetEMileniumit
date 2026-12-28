@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { createUser, getUsers, updateUser } from '../api/auth'
+import { createUser, getUsers, issueStaffRecoveryCode, updateUser } from '../api/auth'
 import { roleLabels } from '../types/User'
 import type { Role, UserAccount } from '../types/User'
 
@@ -18,6 +18,11 @@ export default function Users({ currentUser }: { currentUser: UserAccount }) {
   const [role, setRole] = useState<Role>('Salesperson')
   const [isActive, setIsActive] = useState(true)
   const [refresh, setRefresh] = useState(0)
+  const [recoverId, setRecoverId] = useState('')
+  const [recoverPassword, setRecoverPassword] = useState('')
+  const [recoveryCode, setRecoveryCode] = useState('')
+  const [recoveryError, setRecoveryError] = useState('')
+  const [issuing, setIssuing] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
@@ -55,6 +60,16 @@ export default function Users({ currentUser }: { currentUser: UserAccount }) {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Ruajtja dështoi.') }
     finally { setSaving(false) }
   }
+  async function issue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!recoverId || issuing) return
+    setIssuing(true); setRecoveryCode(''); setRecoveryError('')
+    try {
+      setRecoveryCode((await issueStaffRecoveryCode(Number(recoverId), recoverPassword)).code)
+      setRecoverPassword('')
+    } catch (reason) { setRecoveryError(reason instanceof Error ? reason.message : 'Kodi nuk u krijua.') }
+    finally { setIssuing(false) }
+  }
 
   return <>
     <div className="page-heading"><div><p className="eyebrow">ADMINISTRIMI</p><h1>Përdoruesit dhe rolet</h1><p>Caktoni qasjen sipas punës së secilit anëtar.</p></div></div>
@@ -78,5 +93,15 @@ export default function Users({ currentUser }: { currentUser: UserAccount }) {
       <thead><tr><th scope="col">Përdoruesi</th><th scope="col">Emri</th><th scope="col">Roli</th><th scope="col">Statusi</th><th scope="col">Veprimet</th></tr></thead>
       <tbody>{users.map(user => <tr key={user.id}><th scope="row">{user.userName}</th><td>{user.displayName}</td><td>{roleLabels[user.role]}</td><td>{user.isActive ? 'Aktiv' : 'Joaktiv'}</td><td className="row-actions">{user.id === currentUser.id ? <span>Llogaria jote</span> : <button disabled={saving} onClick={() => edit(user)} aria-label={`Ndrysho lejet e ${user.userName}`}>Ndrysho lejet</button>}</td></tr>)}</tbody>
     </table></div></section>}
+    {users.some(user => user.isActive && user.role !== 'Administrator') && <form className="customer-form" onSubmit={issue}>
+      <h2>Rikuperimi i llogarive të stafit</h2>
+      <p>Krijoni një kod njëpërdorimësh për punonjësin e verifikuar dhe dorëzojani privatisht.</p>
+      <label>Punonjësi<select required value={recoverId} onChange={e => { setRecoverId(e.target.value); setRecoveryCode('') }} disabled={issuing}>
+        <option value="">Zgjidh punonjësin</option>{users.filter(user => user.isActive && user.role !== 'Administrator').map(user => <option key={user.id} value={user.id}>{user.displayName} · {user.userName}</option>)}</select></label>
+      <label>Fjalëkalimi juaj<input type="password" maxLength={128} required autoComplete="current-password" value={recoverPassword} onChange={e => setRecoverPassword(e.target.value)} disabled={issuing} /></label>
+      <button disabled={issuing}>Krijo kodin për stafin</button>
+      {recoveryError && <p role="alert" className="message error">{recoveryError}</p>}
+      {recoveryCode && <div className="message success"><label>Kodi i rikuperimit<input readOnly value={recoveryCode} onFocus={e => e.target.select()} /></label><button type="button" className="secondary" onClick={() => setRecoveryCode('')}>E ruajta kodin</button></div>}
+    </form>}
   </>
 }

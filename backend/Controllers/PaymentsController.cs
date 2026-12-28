@@ -16,6 +16,10 @@ public sealed class PaymentsController(PaymentWorkflow workflow) : ControllerBas
     public Task<IActionResult> Documents([FromQuery] string kind, [FromQuery] int? beforeId, CancellationToken ct) =>
         Respond(async () => Ok(await workflow.Documents(kind, beforeId, ct)));
 
+    [HttpGet("documents/{id:int}")]
+    public Task<IActionResult> Document(int id, CancellationToken ct) =>
+        Respond(async () => Ok(await workflow.Document(id, ct)));
+
     [HttpGet("document/{id:int}")]
     public Task<IActionResult> History(int id, [FromQuery] int? beforeId, CancellationToken ct) =>
         Respond(async () => Ok(await workflow.History(id, beforeId, ct)));

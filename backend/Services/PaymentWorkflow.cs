@@ -8,7 +8,7 @@ using Npgsql;
 namespace MiniERP.Services;
 
 public sealed record PaymentDocument(int Id, string Kind, string PartyName, string Reference,
-    DateOnly Date, DateOnly DueDate, decimal Total, decimal Paid, decimal Balance);
+    DateOnly Date, DateOnly DueDate, decimal Total, decimal Paid, decimal Balance, decimal Credited = 0, decimal Refunded = 0);
 public sealed record NewPayment(Guid RequestId, int DocumentId, DateOnly Date, decimal Amount,
     [Required, StringLength(10)] string Method, [Required, StringLength(100)] string Reference);
 public sealed record ReversePayment(DateOnly Date);
@@ -25,10 +25,24 @@ public sealed class PaymentWorkflow(AppDbContext db)
         if (kind is not ("sale" or "purchase")) throw Invalid("Zgjidhni shitje ose blerje.");
         var query = db.Documents.AsNoTracking().Where(d => d.Kind == kind && d.Status == "posted");
         if (beforeId is int cursor) query = query.Where(d => d.Id < cursor);
-        return await query.OrderByDescending(d => d.Id).Take(PageSize)
-            .Select(d => new { Document = d, Paid = db.Payments.Where(p => p.DocumentId == d.Id && !p.Reversed).Sum(p => (decimal?)p.Amount) ?? 0m })
-            .Select(x => new PaymentDocument(x.Document.Id, x.Document.Kind, x.Document.PartyName, x.Document.Reference,
-                x.Document.Date, x.Document.DueDate, x.Document.Total, x.Paid, x.Document.Total - x.Paid)).ToArrayAsync(ct);
+        return await Summaries(query.OrderByDescending(d => d.Id).Take(PageSize), ct);
+    }
+
+    public async Task<PaymentDocument> Document(int id, CancellationToken ct) =>
+        (await Summaries(db.Documents.AsNoTracking().Where(d => d.Id == id && d.Status == "posted"), ct))
+            .SingleOrDefault() ?? throw Missing();
+
+    private async Task<PaymentDocument[]> Summaries(IQueryable<InventoryDocument> query, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var documents = await query.ToArrayAsync(ct);
+        var totals = await DocumentSettlement.Load(db, documents.Select(d => d.Id).ToArray(), ct);
+        return documents.Select(d =>
+        {
+            var total = totals[d.Id];
+            return new PaymentDocument(d.Id, d.Kind, d.PartyName, d.Reference, d.Date, d.DueDate,
+                d.Total, total.Paid, d.Total - total.Credited - total.Paid, total.Credited, total.Refunded);
+        }).ToArray();
     }
 
     public async Task<Payment[]> History(int documentId, int? beforeId, CancellationToken ct)
@@ -62,8 +76,8 @@ public sealed class PaymentWorkflow(AppDbContext db)
             if (document.Status != "posted") throw Conflict("Lejohen pagesa vetëm për dokumente të postuara.");
             if (input.Date < document.Date) throw Invalid("Data e pagesës nuk mund të jetë para datës së dokumentit.");
             await RequireOpenPeriod(input.Date, ct);
-            var paid = await db.Payments.Where(p => p.DocumentId == document.Id && !p.Reversed).SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
-            if (input.Amount > document.Total - paid) throw Conflict("Shuma tejkalon detyrimin e mbetur.");
+            var settlement = await DocumentSettlement.For(db, document.Id, ct);
+            if (input.Amount > document.Total - settlement.Credited - settlement.Paid) throw Conflict("Shuma tejkalon detyrimin e mbetur.");
             var payment = new Payment { RequestId = input.RequestId, DocumentId = document.Id, Date = input.Date,
                 Amount = input.Amount, Method = input.Method, Reference = reference };
             db.Payments.Add(payment);
@@ -89,6 +103,10 @@ public sealed class PaymentWorkflow(AppDbContext db)
             await RequireOpenPeriod(date, ct);
             var document = await db.Documents.AsNoTracking().SingleAsync(d => d.Id == payment.DocumentId, ct);
             if (document.Status != "posted") throw Conflict("Dokumenti nuk është i postuar.");
+            var settlement = await DocumentSettlement.For(db, document.Id, ct);
+            if (settlement.Paid < payment.Amount ||
+                await db.DocumentReturns.AnyAsync(n => n.DocumentId == document.Id && n.Refund > 0 && n.Date > date, ct))
+                throw Conflict("Pagesa lidhet me një rimbursim. Kontrolloni historikun e kreditnotave.");
             var originalSource = $"payment:{payment.Id}";
             var originalExists = await db.Query<int>($"""
                 SELECT count(*)::int AS "Value" FROM erp.journals WHERE "Source" = {originalSource} AND "Sealed"

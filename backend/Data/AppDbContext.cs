@@ -17,6 +17,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpCo
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<InventoryDocument> Documents => Set<InventoryDocument>();
     public DbSet<InventoryDocumentLine> DocumentLines => Set<InventoryDocumentLine>();
+    public DbSet<DocumentReturn> DocumentReturns => Set<DocumentReturn>();
+    public DbSet<DocumentReturnLine> ReturnLines => Set<DocumentReturnLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AccountingPeriod> Periods => Set<AccountingPeriod>();
@@ -105,6 +107,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpCo
         payment.HasIndex(value => value.DocumentId);
 
         modelBuilder.Entity<AccountingPeriod>().ToTable("periods", ErpSchema);
+        var credit = modelBuilder.Entity<DocumentReturn>();
+        credit.ToTable("document_returns", ErpSchema);
+        credit.Property(value => value.Net).HasPrecision(18, 4);
+        credit.Property(value => value.Vat).HasPrecision(18, 4);
+        credit.Property(value => value.Total).HasPrecision(18, 4);
+        credit.Property(value => value.Refund).HasPrecision(18, 4);
+        var returnLine = modelBuilder.Entity<DocumentReturnLine>();
+        returnLine.ToTable("return_lines", ErpSchema);
+        returnLine.HasKey(value => new { value.ReturnId, value.ProductId });
+        returnLine.HasOne<DocumentReturn>().WithMany(value => value.Lines).HasForeignKey(value => value.ReturnId);
+        returnLine.Property(value => value.Quantity).HasPrecision(18, 4);
+        returnLine.Property(value => value.Net).HasPrecision(18, 4);
+        returnLine.Property(value => value.Vat).HasPrecision(18, 4);
+        returnLine.Property(value => value.Cost).HasPrecision(18, 4);
     }
 
     internal IQueryable<T> Query<T>(FormattableString sql) => Database.SqlQuery<T>(InWorkspace(sql));

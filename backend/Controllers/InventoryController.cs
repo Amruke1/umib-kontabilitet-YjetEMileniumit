@@ -9,7 +9,7 @@ namespace MiniERP.Controllers;
 [Authorize(Policy = AccessPolicies.ProductRead)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(32 * 1024)]
-public sealed class InventoryController(InventoryWorkflow workflow) : ControllerBase
+public sealed class InventoryController(InventoryWorkflow workflow, ReturnWorkflow returns) : ControllerBase
 {
     private string Role => AppRoles.All.First(User.IsInRole);
 
@@ -31,6 +31,20 @@ public sealed class InventoryController(InventoryWorkflow workflow) : Controller
     [HttpPost("api/documents/{id:int}/actions/{operation}")]
     public Task<IActionResult> Change(int id, string operation, CancellationToken ct) =>
         Respond(async () => Ok(await workflow.Change(id, operation, Role, User.Identity!.Name!, ct)));
+
+    [HttpPut("api/documents/{id:int}")]
+    public Task<IActionResult> Edit(int id, NewInventoryDocument input, CancellationToken ct) =>
+        Respond(async () => Ok(await workflow.Edit(id, input, Role, ct)));
+
+    [HttpGet("api/documents/{id:int}/returns")]
+    [Authorize(Roles = AppRoles.Administrator + "," + AppRoles.Accountant)]
+    public Task<IActionResult> Returns(int id, CancellationToken ct) =>
+        Respond(async () => Ok(await returns.List(id, ct)));
+
+    [HttpPost("api/documents/{id:int}/returns")]
+    [Authorize(Roles = AppRoles.Administrator + "," + AppRoles.Accountant)]
+    public Task<IActionResult> Return(int id, NewReturn input, CancellationToken ct) =>
+        Respond(async () => Ok(await returns.Post(id, input, User.Identity!.Name!, ct)));
 
     [HttpGet("api/stock-movements")]
     public async Task<IActionResult> History([FromQuery] int? productId, [FromQuery] int? beforeId, CancellationToken ct) =>

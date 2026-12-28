@@ -30,5 +30,7 @@ public sealed class WorkspaceProvisioner(AuthDbContext auth)
                 .Replace("public.", schema + ".", StringComparison.Ordinal);
             await command.ExecuteNonQueryAsync(ct);
         }
+        command.CommandText = FinalWorkflowSchema.Sql.Replace("erp.", schema + ".", StringComparison.Ordinal);
+        await command.ExecuteNonQueryAsync(ct);
     }
 }
