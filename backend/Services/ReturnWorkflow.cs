@@ -75,6 +75,8 @@ public sealed class ReturnWorkflow(AppDbContext db)
                 Date = input.Date, Reference = input.Reference.Trim()
             };
             var productIds = input.Lines.Select(l => l.ProductId).ToArray();
+            await PostingChronology.RequireStockDate(db, productIds, input.Date, ct);
+            await PostingChronology.RequireSettlementDate(db, documentId, input.Date, ct);
             var products = await db.Products.Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
             var movements = await db.StockMovements.AsNoTracking()
                 .Where(m => m.DocumentId == documentId && m.ReturnId == null).ToDictionaryAsync(m => m.ProductId, ct);

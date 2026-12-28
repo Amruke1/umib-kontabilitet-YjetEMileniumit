@@ -223,6 +223,8 @@ public sealed class InventoryWorkflow(AppDbContext db, AuthDbContext auth)
             if (action == Reserve || action == Post || (action == Cancel && keepsReservation))
             {
                 var ids = lines.Select(line => line.ProductId).ToArray();
+                if (action == Post)
+                    await PostingChronology.RequireStockDate(db, ids, document.Date, ct);
                 var products = await db.Products.Where(product => ids.Contains(product.Id))
                     .ToDictionaryAsync(product => product.Id, ct);
                 if (products.Count != lines.Count)

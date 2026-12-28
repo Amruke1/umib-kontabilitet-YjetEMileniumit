@@ -76,6 +76,7 @@ public sealed class PaymentWorkflow(AppDbContext db)
             if (document.Status != "posted") throw Conflict("Lejohen pagesa vetëm për dokumente të postuara.");
             if (input.Date < document.Date) throw Invalid("Data e pagesës nuk mund të jetë para datës së dokumentit.");
             await RequireOpenPeriod(input.Date, ct);
+            await PostingChronology.RequireSettlementDate(db, document.Id, input.Date, ct);
             var settlement = await DocumentSettlement.For(db, document.Id, ct);
             if (input.Amount > document.Total - settlement.Credited - settlement.Paid) throw Conflict("Shuma tejkalon detyrimin e mbetur.");
             var payment = new Payment { RequestId = input.RequestId, DocumentId = document.Id, Date = input.Date,
@@ -103,6 +104,7 @@ public sealed class PaymentWorkflow(AppDbContext db)
             await RequireOpenPeriod(date, ct);
             var document = await db.Documents.AsNoTracking().SingleAsync(d => d.Id == payment.DocumentId, ct);
             if (document.Status != "posted") throw Conflict("Dokumenti nuk është i postuar.");
+            await PostingChronology.RequireSettlementDate(db, document.Id, date, ct);
             var settlement = await DocumentSettlement.For(db, document.Id, ct);
             if (settlement.Paid < payment.Amount ||
                 await db.DocumentReturns.AnyAsync(n => n.DocumentId == document.Id && n.Refund > 0 && n.Date > date, ct))
@@ -152,7 +154,7 @@ public sealed class PaymentWorkflow(AppDbContext db)
 
     private static bool Concurrent(Exception ex)
     {
-        var pg = ex as PostgresException ?? (ex as DbUpdateException)?.InnerException as PostgresException;
+        var pg = ex.GetBaseException() as PostgresException;
         return pg is { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation };
     }
 }
