@@ -4,3 +4,8 @@
 .env.*
 !.env.example
 /backups/
+
+/.vs/
+/.dotnet-local/
+/.test-logs/
+/.test-postgres/
