@@ -20,3 +20,6 @@ services:
         sync: false
       - key: Auth__BootstrapToken
         generateValue: true
+      # This named service is the shared tester installation. Keep false on client installations.
+      - key: Auth__AllowTesterRegistration
+        value: "true"

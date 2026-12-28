@@ -7,13 +7,14 @@
 
 .inventory-form .inventory-line {
   margin-top: 16px;
-  border: 1px solid #dfe8df;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   padding: 12px;
+  background: #f8f8fc;
 }
 
 .inventory-line legend {
-  color: #5d7365;
+  color: var(--muted);
   font-size: 12px;
   padding: 0 6px;
 }
@@ -34,10 +35,13 @@
 .inventory-document header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .inventory-document header h2 { font-size: 16px; overflow-wrap: anywhere; }
 .inventory-document header p { font-size: 12px; margin-top: 5px; }
-.inventory-document details { margin-top: 12px; font-size: 12px; }
-.inventory-document summary { cursor: pointer; }
-.inventory-document ul { padding-inline-start: 20px; color: #526b5e; }
+.inventory-document details { margin-top: 14px; font-size: .85rem; border-top: 1px solid var(--line); }
+.inventory-document summary { cursor: pointer; padding-top: 11px; color: var(--accent-dark); font-weight: 650; }
+.inventory-document ul { padding-inline-start: 20px; color: var(--muted); }
 .inventory-document li { margin: 6px 0; }
+.document-status { flex: 0 0 auto; }
+.document-status[data-status="posted"] { background: #e4f6ee; color: #14563c; }
+.document-status[data-status="cancelled"] { background: #f0f0f5; color: #50556b; }
 
 @media (max-width: 620px) {
   .inventory-line-fields { grid-template-columns: minmax(0, 1fr); }

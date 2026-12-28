@@ -10,11 +10,23 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options), IDataProtectionKeyContext
 {
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
+    public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.HasDefaultSchema("auth");
+        builder.Entity<BusinessProfile>(business =>
+        {
+            business.ToTable("business_profile", table =>
+                table.HasCheckConstraint("business_profile_single_installation", "\"Id\" = 1"));
+            business.Property(value => value.Id).ValueGeneratedNever();
+            business.Property(value => value.Name).HasMaxLength(150).IsRequired();
+            business.Property(value => value.RegistrationNumber).HasMaxLength(50);
+            business.Property(value => value.Email).HasMaxLength(254);
+            business.Property(value => value.Phone).HasMaxLength(30);
+            business.Property(value => value.Address).HasMaxLength(300);
+        });
         builder.Entity<ApplicationUser>().ToTable("users");
         builder.Entity<ApplicationUser>().Property(user => user.DisplayName).HasMaxLength(100).IsRequired();
         builder.Entity<IdentityRole<int>>().ToTable("roles");

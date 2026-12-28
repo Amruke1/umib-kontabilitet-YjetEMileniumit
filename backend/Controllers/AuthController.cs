@@ -34,7 +34,8 @@ public sealed class AuthController(
     public async Task<IActionResult> SetupStatus() => Ok(new
     {
         required = !await db.Users.AnyAsync(),
-        available = setup.Value.BootstrapToken.Length >= 32
+        available = setup.Value.BootstrapToken.Length >= 32,
+        registrationAvailable = setup.Value.AllowTesterRegistration && await db.Users.AnyAsync()
     });
 
     [HttpPost("setup")]
@@ -65,6 +66,32 @@ public sealed class AuthController(
         return Ok(await Summary(user));
     }
 
+    [HttpPost("register")]
+    [AllowAnonymous]
+    [EnableRateLimiting("authentication")]
+    public async Task<IActionResult> Register(NewAccountRequest input)
+    {
+        if (!setup.Value.AllowTesterRegistration)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ProblemDetails { Detail = "Regjistrimi publik nuk është aktiv në këtë instalim." });
+        ApplicationUser user;
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+            if (!await db.Users.AnyAsync())
+                return Conflict(new ProblemDetails { Detail = "Administratori duhet ta konfigurojë instalimin para regjistrimit." });
+            user = new ApplicationUser { UserName = input.UserName.Trim(), DisplayName = input.DisplayName.Trim() };
+            var created = await users.CreateAsync(user, input.Password);
+            if (!created.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(created)));
+            // Self-registration is for this testing installation; privileges are never client-selected.
+            var assigned = await users.AddToRoleAsync(user, AppRoles.Salesperson);
+            if (!assigned.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(assigned)));
+            await transaction.CommitAsync();
+        }
+        await signIn.SignInAsync(user, isPersistent: false);
+        return StatusCode(StatusCodes.Status201Created, await Summary(user));
+    }
+
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting("authentication")]
@@ -85,6 +112,22 @@ public sealed class AuthController(
     {
         var user = await users.GetUserAsync(User);
         return user is { IsActive: true } ? Ok(await Summary(user)) : Unauthorized();
+    }
+
+    [HttpPut("profile")]
+    [Authorize]
+    public async Task<IActionResult> Profile(UpdateProfileRequest input)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync(AccountLock.Sql);
+        var user = await users.GetUserAsync(User);
+        if (user is not { IsActive: true }) return Unauthorized();
+        user.DisplayName = input.DisplayName.Trim();
+        var updated = await users.UpdateAsync(user);
+        if (!updated.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(updated)));
+        await transaction.CommitAsync();
+        await signIn.RefreshSignInAsync(user);
+        return Ok(await Summary(user));
     }
 
     [HttpPost("logout")]
@@ -118,6 +161,12 @@ public sealed class AuthController(
 }
 
 public sealed record UserSummary(int Id, string UserName, string DisplayName, string Role, bool IsActive);
+
+public sealed class UpdateProfileRequest
+{
+    [Required(ErrorMessage = "Shkruani emrin e plotë."), MaxLength(100)]
+    public string DisplayName { get; init; } = string.Empty;
+}
 
 public sealed class LoginRequest
 {

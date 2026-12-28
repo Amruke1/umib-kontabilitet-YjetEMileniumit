@@ -177,7 +177,7 @@ export default function InventoryDocuments({ kind, role }: { kind: DocumentKind;
     <div className="inventory-list">{documents.map(document => <article className="panel inventory-document" key={document.id}>
       <header>
         <div><h2>#{document.id} · {document.reference}</h2><p>{document.partyName ? `${document.partyName} · ` : ''}{document.date} · Afati {document.dueDate}</p></div>
-        <span className="count">{statusLabels[document.status]}</span>
+        <span className="count document-status" data-status={document.status}>{statusLabels[document.status]}</span>
       </header>
       <details><summary>Produktet ({document.lines.length}){document.total === undefined ? '' : ` · ${money.format(document.total)}`}</summary>
         <ul>{document.lines.map(line => <li key={line.productId}>{line.sku} · {line.name} × {line.quantity}

@@ -4,7 +4,11 @@ import type { Role, UserAccount } from '../types/User'
 const json = (body: unknown) => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export const getSession = () => apiRequest<UserAccount>('/api/auth/me')
-export const getSetupStatus = () => apiRequest<{ required: boolean; available: boolean }>('/api/auth/setup')
+export const updateProfile = (displayName: string) =>
+  apiRequest<UserAccount>('/api/auth/profile', { method: 'PUT', ...json({ displayName }) })
+export const getSetupStatus = () => apiRequest<{ required: boolean; available: boolean; registrationAvailable: boolean }>('/api/auth/setup')
+export const register = (input: { userName: string; displayName: string; password: string }) =>
+  apiRequest<UserAccount>('/api/auth/register', { method: 'POST', ...json(input) })
 export const login = (userName: string, password: string) =>
   apiRequest<UserAccount>('/api/auth/login', { method: 'POST', ...json({ userName, password }) })
 export const logout = () => apiRequest<void>('/api/auth/logout', { method: 'POST' })

@@ -1,105 +1,117 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Customers from './pages/Customers'
 import { getCustomers } from './api/customers'
-import { demoCustomers } from './demo'
 import type { Customer } from './types/Customer'
 import Users from './pages/Users'
-import Password from './pages/Password'
+import Profile from './pages/Profile'
+import Business from './pages/Business'
+import Dashboard from './pages/Dashboard'
+import AnimatedSidebar from './components/AnimatedSidebar'
+import QuickActions from './components/QuickActions'
+import { getBusiness } from './api/business'
+import type { BusinessProfile } from './api/business'
 import Catalog from './pages/Catalog'
 import InventoryDocuments from './pages/InventoryDocuments'
 import StockHistory from './pages/StockHistory'
+import Payments from './pages/Payments'
+import Accounting from './pages/Accounting'
 import { logout } from './api/auth'
+import { ApiError } from './api/http'
 import { canReadCustomers, canWriteCustomers, roleLabels } from './types/User'
 import type { UserAccount } from './types/User'
+import { pageTitles } from './navigation'
+import type { NavigationItem, Page } from './navigation'
+import Icon from './Icon'
+import { flushSync } from 'react-dom'
+import './redesign.css'
 
-const startInDemo = new URLSearchParams(window.location.search).get('demo') === '1'
-const pageTitles = {
-  overview: 'Përmbledhja', customers: 'Klientët', products: 'Produktet', suppliers: 'Furnitorët',
-  purchases: 'Blerjet', orders: 'Porositë', stock: 'Magazina', users: 'Përdoruesit', password: 'Fjalëkalimi',
-}
-
-export default function Workspace({ user, onSignedOut }: { user: UserAccount | null; onSignedOut?: () => void }) {
-  const [page, setPage] = useState<keyof typeof pageTitles>('overview')
-  const [demo, setDemo] = useState(startInDemo)
-  const canView = demo || (user !== null && canReadCustomers(user))
-  const canManage = demo || (user !== null && canWriteCustomers(user))
-  const canViewSuppliers = user?.role === 'Administrator' || user?.role === 'Accountant'
-  const canViewPurchases = user?.role !== 'Salesperson'
+export default function Workspace({ user, onSignedOut, onProfileUpdated }: { user: UserAccount; onSignedOut?: () => void; onProfileUpdated?: (user: UserAccount) => void }) {
+  const [page, setPage] = useState<Page>('overview')
+  const [revision, setRevision] = useState(0)
+  const [quickOpen, setQuickOpen] = useState(() => window.innerWidth > 1100)
+  const [createFocus, setCreateFocus] = useState(false)
+  const [paymentDocument, setPaymentDocument] = useState<number | undefined>()
+  const [business, setBusiness] = useState<BusinessProfile | null | undefined>(undefined)
+  const [businessError, setBusinessError] = useState('')
+  const [businessAttempt, setBusinessAttempt] = useState(0)
   const [signingOut, setSigningOut] = useState(false)
   const [accountError, setAccountError] = useState('')
-  const [customers, setCustomers] = useState<Customer[]>(() => startInDemo ? demoCustomers.map(c => ({ ...c })) : [])
-  const [status, setStatus] = useState<'loading' | 'connected' | 'offline'>(startInDemo || user?.role === 'Warehouse' ? 'connected' : 'loading')
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [status, setStatus] = useState<'loading' | 'connected' | 'offline'>(user.role === 'Warehouse' ? 'connected' : 'loading')
   const [refresh, setRefresh] = useState(0)
+  const canView = canReadCustomers(user), canManage = canWriteCustomers(user)
+  const finance = user.role === 'Administrator' || user.role === 'Accountant'
+  const canViewPurchases = user.role !== 'Salesperson'
+  const closeQuick = useCallback(() => setQuickOpen(false), [])
   useEffect(() => {
     let active = true
-    if (demo || !canView) return
+    getBusiness().then(result => {
+      if (!active) return
+      setBusiness(result.profile); setBusinessError('')
+      if (!result.profile && user.role === 'Administrator') setPage('business')
+    }).catch(reason => { if (active) setBusinessError(reason instanceof Error ? reason.message : 'Të dhënat e biznesit nuk u ngarkuan.') })
+    return () => { active = false }
+  }, [businessAttempt, user.role])
+  useEffect(() => {
+    let active = true
+    if (!canView) return
     getCustomers().then(data => { if (active) { setCustomers(data); setStatus('connected') } })
       .catch(() => { if (active) setStatus('offline') })
     return () => { active = false }
-  }, [demo, refresh, canView])
-  function retry() {
-    setStatus('loading'); setCustomers([]); setRefresh(v => v + 1)
-  }
-  function toggleMode() {
-    if (demo && !user) { window.location.assign('/'); return }
-    setCustomers(demo ? [] : demoCustomers.map(c => ({ ...c })))
-    setStatus(demo && user?.role !== 'Warehouse' ? 'loading' : 'connected')
-    setDemo(!demo); setPage('overview')
-  }
+  }, [refresh, canView])
+  useEffect(() => {
+    if (!createFocus) return
+    const frame = requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#workspace form input:not([readonly])')?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [page, revision, createFocus])
+  function retry() { setStatus('loading'); setCustomers([]); setRefresh(value => value + 1) }
   async function signOut() {
     if (signingOut) return
     setSigningOut(true); setAccountError('')
     try { await logout(); onSignedOut?.() }
-    catch (reason) { setAccountError(reason instanceof Error ? reason.message : 'Dalja dështoi.') }
+    catch (reason) { if (reason instanceof ApiError && reason.status === 401) onSignedOut?.(); else setAccountError(reason instanceof Error ? reason.message : 'Dalja dështoi.') }
     finally { setSigningOut(false) }
   }
-  const pageTitle = pageTitles[page]
-  const available = status === 'connected'
-  function navTo(target: keyof typeof pageTitles, icon: string) {
-    return <button className={`nav-item ${page === target ? 'active' : ''}`} onClick={() => setPage(target)} aria-current={page === target ? 'page' : undefined}><span aria-hidden="true">{icon}</span> {pageTitles[target]}</button>
+  function navigate(target: Page, create = false, documentId?: number) {
+    const update = () => {
+      setPage(target); setCreateFocus(create); setPaymentDocument(documentId)
+      if (create) setRevision(value => value + 1)
+      if (window.innerWidth <= 1100) setQuickOpen(false)
+    }
+    if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(() => flushSync(update))
+    else update()
+    document.getElementById('workspace')?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
-  return <div className="app-shell">
+  const items: NavigationItem[] = [
+    { page: 'overview', visible: true }, { page: 'orders', visible: true },
+    { page: 'customers', visible: canView }, { page: 'products', visible: true },
+    { page: 'payments', visible: finance }, { page: 'journals', visible: finance },
+    { page: 'reports', visible: finance }, { page: 'business', visible: user.role === 'Administrator' },
+  ]
+  const initials = user.displayName.trim().split(/\s+/).map(word => word[0]).slice(0, 2).join('')
+  return <div className={`orbit-shell ${quickOpen ? 'actions-open' : 'actions-closed'}`}>
     <a className="skip-link" href="#workspace">Kalo te përmbajtja</a>
-    <aside className="sidebar">
-      <div className="brand"><span className="brand-mark">m.</span><span>mini<span className="brand-light">erp</span><small>YJET E MILENIUMIT</small></span></div>
-      <p className="nav-label">HAPËSIRA E PUNËS</p>
-      <nav aria-label="Navigimi kryesor">
-        <button className={`nav-item ${page === 'overview' ? 'active' : ''}`} onClick={() => setPage('overview')} aria-current={page === 'overview' ? 'page' : undefined}><span aria-hidden="true">◫</span> Përmbledhja</button>
-        {canView && <button className={`nav-item ${page === 'customers' ? 'active' : ''}`} onClick={() => setPage('customers')} aria-current={page === 'customers' ? 'page' : undefined}><span aria-hidden="true">♧</span> Klientët <span className="nav-number">{available ? customers.length : '—'}</span></button>}
-        {!demo && user && <button className={`nav-item ${page === 'products' ? 'active' : ''}`} onClick={() => setPage('products')} aria-current={page === 'products' ? 'page' : undefined}><span aria-hidden="true">◇</span> Produktet</button>}
-        {!demo && canViewSuppliers && <button className={`nav-item ${page === 'suppliers' ? 'active' : ''}`} onClick={() => setPage('suppliers')} aria-current={page === 'suppliers' ? 'page' : undefined}><span aria-hidden="true">▣</span> Furnitorët</button>}
-        {!demo && user && canViewPurchases && navTo('purchases', '▧')}
-        {!demo && user && navTo('orders', '▤')}
-        {!demo && user && navTo('stock', '▦')}
-        {!demo && user?.role === 'Administrator' && <button className={`nav-item ${page === 'users' ? 'active' : ''}`} onClick={() => setPage('users')} aria-current={page === 'users' ? 'page' : undefined}><span aria-hidden="true">◉</span> Përdoruesit</button>}
-      </nav>
-      <p className="nav-label">NË PLANIFIKIM</p>
-      <div className="planned-nav"><span>◷ &nbsp; Financat</span></div>
-      <div className="sidebar-note"><span className="small-spark">✦</span><strong>Një sistem. Katër role.</strong><p>Shitjet, magazina dhe financat në një hapësirë të përbashkët.</p></div>
-      <div className="team-label"><span className="avatar">{user?.displayName.split(/\s+/).map(part => part[0]).slice(0, 2).join('') ?? 'YM'}</span><div>{user?.displayName ?? 'Demonstrim'}<small>{user ? roleLabels[user.role] : 'Vetëm të dhëna fiktive'}</small></div></div>
-    </aside>
-    <div className="workspace">
-      <header className="topbar"><div>Hapësira e punës <span>/</span> <strong>{pageTitle}</strong></div><div className="account-actions"><span className={`connection ${status}`}><i />{demo ? 'Demonstrim' : available ? 'API e lidhur' : status === 'loading' ? 'Duke u lidhur' : 'API e palidhur'}</span>{user && !demo && <><span className="role-pill">{roleLabels[user.role]}</span><button className="text-button" onClick={() => setPage('password')}>Fjalëkalimi</button><button className="text-button" disabled={signingOut} onClick={signOut}>{signingOut ? 'Duke dalë…' : 'Dil'}</button></>}</div></header>
-      <div className="mode-bar"><p>{demo ? 'Të dhëna ilustruese. Ndryshimet vlejnë vetëm gjatë demonstrimit.' : 'Modaliteti real · Të dhënat lexohen nga API-ja.'}</p><button className="text-button" onClick={toggleMode}>{demo ? 'Kalo te të dhënat reale' : 'Hap demonstrimin'} ↗</button></div>
-      <main id="workspace" tabIndex={-1}>
+    <AnimatedSidebar items={items} page={page} user={user} onNavigate={target => navigate(target)} onToggle={() => setQuickOpen(value => !value)} onLogout={signOut} signingOut={signingOut} open={quickOpen} />
+    <QuickActions role={user.role} page={page} open={quickOpen} onClose={closeQuick} onNavigate={navigate} businessName={business?.name} />
+    <div className="orbit-workspace">
+      <header className="orbit-topbar"><div className="orbit-breadcrumb"><span>miniERP</span><span>/</span><strong>{pageTitles[page]}</strong></div><div className="orbit-account"><span className="role-chip">{roleLabels[user.role]}</span><button className="profile-pill" onClick={() => navigate('profile')}><span className="avatar" aria-hidden="true">{initials}</span><span>{user.displayName}</span><Icon name="chevron" /></button></div></header>
+      <main id="workspace" tabIndex={-1} className="orbit-main">
+        {businessError && <p className="message error" role="alert">{businessError} <button className="text-button" onClick={() => setBusinessAttempt(value => value + 1)}>Provo përsëri</button></p>}
         {accountError && <p className="message error" role="alert">{accountError}</p>}
-        {!demo && user && page === 'stock' ? <StockHistory role={user.role} />
-          : !demo && user && (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments key={page} kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
-          : !demo && user && (page === 'products' || (page === 'suppliers' && canViewSuppliers)) ? <Catalog key={page} kind={page} role={user.role} />
-          : page === 'customers' && canView ? <Customers key={String(demo)} customers={customers} setCustomers={setCustomers} demo={demo} loading={status === 'loading'} connected={available} retry={retry} canManage={canManage} />
-          : page === 'users' && user?.role === 'Administrator' && !demo ? <Users currentUser={user} />
-          : page === 'password' && !demo ? <Password /> : <>
-          <div className="page-heading"><div><p className="eyebrow">BIZNESI JUAJ, MË I ORGANIZUAR</p><h1>Gjithçka fillon këtu<span className="accent">.</span></h1><p>Një pamje e qartë e klientëve dhe proceseve të biznesit.</p></div>{canView && <button onClick={() => setPage('customers')}>{canManage ? 'Menaxho klientët ↗' : 'Shiko klientët ↗'}</button>}</div>
-          {!canView && <section className="customer-form"><h2>Hapësira e magazinierit</h2><p>Konfirmo sasitë te Blerjet dhe Porositë. Te Magazina shikon lëvizjet e postuara.</p><button type="button" onClick={() => setPage('stock')}>Shiko magazinën</button></section>}
-          {status === 'offline' && <div className="message error" role="alert">Nuk mund të lidhemi me API-në. Nisni backend-in ose hapni demonstrimin. <button className="text-button" onClick={retry}>Provo përsëri</button></div>}
-          {canView && <section className="stats-grid" aria-label="Përmbledhja e klientëve">{[['Klientë gjithsej', customers.length, 'Regjistri i kontakteve', '♧'], ['Me adresë email', customers.filter(c => c.email).length, 'Kontakt për komunikim', '↗'], ['Me numër telefoni', customers.filter(c => c.phone).length, 'Kontakt i drejtpërdrejtë', '⌁']].map(([label, value, note, icon]) => <article className="stat-card" key={label}><div><span>{label}</span><span className="stat-icon" aria-hidden="true">{icon}</span></div><strong>{available ? String(value).padStart(2, '0') : '—'}</strong><p>{note}</p></article>)}</section>}
-          <div className={`overview-grid ${!canView ? 'single-column' : ''}`}>{canView && <section className="panel"><div className="panel-heading"><div><p className="eyebrow">MARRËDHËNIET ME KLIENTËT</p><h2>Regjistri i klientëve</h2></div><button className="text-button" onClick={() => setPage('customers')}>Shiko të gjithë ↗</button></div>
-            {!available ? <div className="empty">{status === 'loading' ? 'Duke ngarkuar kontaktet…' : 'Kontaktet do të shfaqen kur API-ja të lidhet.'}</div> : customers.length === 0 ? <div className="empty">Regjistri është bosh. Shtoni klientin e parë.</div> : <div className="contact-list">{customers.slice(0, 5).map(c => <div className="contact-row" key={c.id}><span className="contact-avatar">{c.name.split(' ').map(p => p[0]).slice(0, 2).join('')}</span><div><strong>{c.name}</strong><small>{c.email ?? c.phone ?? 'Pa të dhëna kontakti'}</small></div><span className="record-id">#{String(c.id).padStart(3, '0')}</span></div>)}</div>}
-            <div className="panel-footer">{demo ? 'Kontakte ilustruese për prezantim' : 'Burimi: regjistri i klientëve në API'}</div>
-          </section>}<section className="flow-panel"><h2>Nga blerja te dorëzimi</h2><ol>{[['01', 'Pranimi', 'Blerja e postuar shton mallin në stok.'], ['02', 'Porosia', 'Shitësi regjistron dhe rezervon mallin.'], ['03', 'Dorëzimi', 'Pas konfirmimit të magazinës, kontabilisti poston daljen.']].map(([n, title, description]) => <li key={n}><span>{n}</span><div><strong>{title}</strong><small>{description}</small></div></li>)}</ol></section></div>
-          <section className="roles-section"><div className="section-title"><h2>Katër role, një ekip</h2><span>Rolet e sistemit</span></div><div className="roles-grid">{[['AD', 'Administratori', 'Përdoruesit dhe qasja'], ['SH', 'Shitësi', 'Klientët dhe porositë'], ['MG', 'Magazinieri', 'Stoku dhe dorëzimet'], ['KO', 'Kontabilisti', 'Pagesat dhe financat']].map(([initials, title, description]) => <article className="role-card" key={title}><span>{initials}</span><div><h3>{title}</h3><p>{description}</p></div></article>)}</div></section>
-        </>}
-        <footer className="workspace-footer"><span>miniERP / Yjet e Mileniumit</span><span>{demo ? 'Demonstrim · Pa ruajtje në databazë' : 'Version zhvillimi'}</span></footer>
+        <div className="page-transition" key={`${page}:${revision}`}>
+          {page === 'overview' ? <Dashboard role={user.role} customers={customers} customersLoading={status === 'loading'} customersAvailable={status === 'connected'} onNavigate={(target, documentId) => navigate(target, false, documentId)} />
+          : page === 'business' && user.role === 'Administrator' ? (business === undefined ? <p role="status">Duke ngarkuar biznesin…</p> : <Business key={business?.id ?? 'new'} profile={business} onSaved={setBusiness} onAddStaff={() => navigate('users', true)} />)
+          : page === 'payments' && finance ? <Payments initialDocumentId={paymentDocument} />
+          : (page === 'accounting' || page === 'journals' || page === 'reports') && finance ? <Accounting initialTab={page === 'reports' ? 'reports' : page === 'journals' ? 'journals' : 'accounts'} />
+          : page === 'stock' ? <StockHistory role={user.role} />
+          : (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
+          : (page === 'products' || (page === 'suppliers' && finance)) ? <Catalog kind={page} role={user.role} />
+          : page === 'customers' && canView ? <Customers customers={customers} setCustomers={setCustomers} loading={status === 'loading'} connected={status === 'connected'} retry={retry} canManage={canManage} />
+          : page === 'users' && user.role === 'Administrator' ? <Users currentUser={user} />
+          : page === 'profile' ? <Profile user={user} onUpdated={account => onProfileUpdated?.(account)} onAddStaff={() => navigate('users', true)} /> : <p className="message">Nuk keni leje për këtë faqe.</p>}
+        </div>
+        <footer className="workspace-footer"><span>{business?.name ?? 'Yjet e Mileniumit'} · miniERP</span><span>Hapësira juaj e punës</span></footer>
       </main>
     </div>
   </div>

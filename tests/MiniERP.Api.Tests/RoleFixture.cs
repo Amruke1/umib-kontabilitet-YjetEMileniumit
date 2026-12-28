@@ -27,7 +27,7 @@ public sealed class IntegrationTheoryAttribute : TheoryAttribute
     }
 }
 
-public sealed class RoleFactory(string connection, string bootstrapToken) : WebApplicationFactory<Program>
+public sealed class RoleFactory(string connection, string bootstrapToken, bool allowTesterRegistration = false) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -37,6 +37,7 @@ public sealed class RoleFactory(string connection, string bootstrapToken) : WebA
             ["ConnectionStrings:DefaultConnection"] = connection,
             ["Database:InitializeSchema"] = "true",
             ["Auth:BootstrapToken"] = bootstrapToken,
+            ["Auth:AllowTesterRegistration"] = allowTesterRegistration.ToString(),
             ["Logging:LogLevel:Default"] = "Warning"
         }));
     }

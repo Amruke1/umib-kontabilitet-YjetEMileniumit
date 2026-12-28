@@ -13,6 +13,66 @@ namespace MiniERP.Api.Tests;
 public sealed class RoleTests(RoleFixture fixture)
 {
     [IntegrationFact]
+    public async Task Tester_signup_is_optional_creates_only_salespeople_and_supports_login_and_logout()
+    {
+        var name = "signup-" + Guid.NewGuid().ToString("N");
+        var input = new { userName = name, displayName = "New tester", password = fixture.Password, role = AppRoles.Administrator };
+        using var closed = fixture.Factory.NewClient();
+        using var disabled = await Send(closed, HttpMethod.Post, "/api/auth/register", input);
+        Assert.Equal(HttpStatusCode.Forbidden, disabled.StatusCode);
+        using var open = new RoleFactory(fixture.Connection, fixture.BootstrapToken, allowTesterRegistration: true);
+        using var client = open.NewClient();
+        using var missingCsrf = await Send(client, HttpMethod.Post, "/api/auth/register", input, false);
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+        using var weakPassword = await Send(client, HttpMethod.Post, "/api/auth/register", new { userName = name, displayName = "New tester", password = "short" });
+        Assert.Equal(HttpStatusCode.BadRequest, weakPassword.StatusCode);
+        using var created = await Send(client, HttpMethod.Post, "/api/auth/register", input);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var account = (await created.Content.ReadFromJsonAsync<UserSummary>())!;
+        Assert.Equal(AppRoles.Salesperson, account.Role);
+        Assert.True(account.IsActive);
+        Assert.Equal(account, await client.GetFromJsonAsync<UserSummary>("/api/auth/me"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/users")).StatusCode);
+        using var logout = await Send(client, HttpMethod.Post, "/api/auth/logout");
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        using var login = await Send(client, HttpMethod.Post, "/api/auth/login", new { userName = name, password = fixture.Password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        using var duplicate = await Send(client, HttpMethod.Post, "/api/auth/register", input);
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+    }
+
+    [IntegrationFact]
+    public async Task Profile_edits_persist_without_changing_permissions()
+    {
+        var account = await fixture.NewUser(AppRoles.Warehouse);
+        using var client = await fixture.Login(account.UserName);
+        using var missingCsrf = await Send(client, HttpMethod.Put, "/api/auth/profile",
+            new { displayName = "Must not be saved" }, withCsrf: false);
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+        using var changed = await Send(client, HttpMethod.Put, "/api/auth/profile", new
+        {
+            displayName = "  Updated staff name  ", role = AppRoles.Administrator, isActive = false
+        });
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var profile = (await changed.Content.ReadFromJsonAsync<UserSummary>())!;
+        Assert.Equal("Updated staff name", profile.DisplayName);
+        Assert.Equal(account.Id, profile.Id);
+        Assert.Equal(account.UserName, profile.UserName);
+        Assert.Equal(AppRoles.Warehouse, profile.Role);
+        Assert.True(profile.IsActive);
+        var session = await client.GetFromJsonAsync<UserSummary>("/api/auth/me");
+        Assert.Equal(profile, session);
+        using var fresh = await fixture.Login(account.UserName);
+        Assert.Equal(profile, await fresh.GetFromJsonAsync<UserSummary>("/api/auth/me"));
+        using var blank = await Send(client, HttpMethod.Put, "/api/auth/profile", new { displayName = "   " });
+        Assert.Equal(HttpStatusCode.BadRequest, blank.StatusCode);
+        using var anonymous = fixture.Factory.NewClient();
+        using var rejected = await Send(anonymous, HttpMethod.Put, "/api/auth/profile", new { displayName = "Anonymous" });
+        Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+    }
+
+    [IntegrationFact]
     public async Task Anonymous_users_cannot_read_or_modify_customers()
     {
         using var client = fixture.Factory.NewClient();

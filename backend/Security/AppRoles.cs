@@ -21,6 +21,7 @@ public static class AccessPolicies
 public sealed class AuthSetupOptions
 {
     public string BootstrapToken { get; set; } = string.Empty;
+    public bool AllowTesterRegistration { get; set; }
 }
 
 public static class AccountLock
