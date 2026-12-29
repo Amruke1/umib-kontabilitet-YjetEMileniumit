@@ -14,6 +14,7 @@ import StockHistory from './pages/StockHistory'
 import Payments from './pages/Payments'
 import Accounting from './pages/Accounting'
 import Activity from './pages/Activity'
+import Analytics from './pages/Analytics'
 import { logout } from './api/auth'
 import { ApiError } from './api/http'
 import { canReadCustomers, canWriteCustomers, roleLabels } from './types/User'
@@ -22,7 +23,7 @@ import type { UserAccount } from './types/User'
 const pageTitles = {
   profile: 'Profili im', business: 'Biznesi',
   overview: 'Përmbledhja', customers: 'Klientët', products: 'Produktet', suppliers: 'Furnitorët',
-  purchases: 'Blerjet', orders: 'Porositë', stock: 'Magazina', payments: 'Pagesat', accounting: 'Kontabiliteti', users: 'Përdoruesit', activity: 'Aktivitetet',
+  purchases: 'Blerjet', orders: 'Porositë', stock: 'Magazina', payments: 'Pagesat', accounting: 'Kontabiliteti', users: 'Përdoruesit', activity: 'Aktivitetet', analytics: 'Analitika',
 }
 
 export default function Workspace({ user, onSignedOut, onProfileUpdated }: { user: UserAccount; onSignedOut?: () => void; onProfileUpdated?: (user: UserAccount) => void }) {
@@ -77,6 +78,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
     { page: 'stock', icon: 'warehouse', visible: !!user },
     { page: 'payments', icon: 'wallet', visible: canViewSuppliers },
     { page: 'accounting', icon: 'building', visible: canViewSuppliers },
+    { page: 'analytics', icon: 'layout', visible: canViewSuppliers },
     { page: 'users', icon: 'user', visible: user?.role === 'Administrator' },
     { page: 'activity', icon: 'clipboard', visible: user?.role === 'Administrator' },
   ]
@@ -126,6 +128,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
         {accountError && <p className="message error" role="alert">{accountError}</p>}
         {page === 'payments' && canViewSuppliers ? <Payments />
           : page === 'accounting' && canViewSuppliers ? <Accounting />
+          : page === 'analytics' && canViewSuppliers ? <Analytics />
           : user && page === 'stock' ? <StockHistory role={user.role} />
           : user && (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments business={business} key={page} kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
           : user && (page === 'products' || (page === 'suppliers' && canViewSuppliers)) ? <Catalog key={page} kind={page} role={user.role} />
