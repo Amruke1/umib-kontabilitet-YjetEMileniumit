@@ -49,6 +49,8 @@ jobs:
       - run: dotnet test MiniERP.sln --configuration Release --logger 'console;verbosity=normal'
       - run: npm ci --no-audit --no-fund
         working-directory: frontend
+      - run: npm audit --audit-level=high
+        working-directory: frontend
       - run: npm run build && npm run lint
         working-directory: frontend
       - run: npm test

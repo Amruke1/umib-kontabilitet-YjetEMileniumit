@@ -66,8 +66,12 @@ var app = builder.Build();
     await IdentitySetup.SeedRolesAsync(scope.ServiceProvider);
 }
 
+app.UseResponseHardening();
 if (!app.Environment.IsDevelopment())
+{
+    app.UseSafeExceptionHandling();
     app.UseCookiePolicy(new CookiePolicyOptions { Secure = CookieSecurePolicy.Always });
+}
 
 var servesFrontend = File.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "index.html"));
 if (servesFrontend)

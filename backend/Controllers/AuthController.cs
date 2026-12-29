@@ -159,6 +159,7 @@ public sealed class AuthController(
 
     [HttpPost("password")]
     [Authorize]
+    [EnableRateLimiting("authentication")]
     public async Task<IActionResult> Password(ChangePasswordRequest input)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
