@@ -1,6 +1,6 @@
 # Hyrja dhe rolet
 
-Për aktivizimin e klientëve të jashtëm, shih [Aktivizimi i një biznesi](client-onboarding.md). Çdo biznes përdor instalim dhe databazë të veçantë.
+Për aktivizimin e klientëve të jashtëm, shih [Aktivizimi i një biznesi](client-onboarding.md). Bizneset e reja mund të përdorin të njëjtin instalim, me skema të izoluara dhe staf të veçantë.
 
 Përdoruesit hyjnë me emër përdoruesi dhe fjalëkalim. Llogaritë, rolet dhe çelësat
 e sesioneve ruhen në PostgreSQL, në skemën `auth`. Tabela ekzistuese
@@ -17,8 +17,8 @@ e sesioneve ruhen në PostgreSQL, në skemën `auth`. Tabela ekzistuese
 
 API-ja i kontrollon këto leje edhe kur kërkesa dërgohet jashtë faqes. Pa hyrje
 kthen 401; kur roli nuk ka leje kthen 403. Modulet e porosive, magazinës dhe
-financave mbeten për t'u ndërtuar. Magazinieri ka pamjen e vet fillestare dhe
-nuk merr të dhëna klientësh nga API-ja.
+financave janë të implementuara. Magazinieri nuk merr të dhëna klientësh,
+çmime apo raporte financiare nga API-ja.
 
 ## Administratori i parë
 

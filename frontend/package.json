@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test scripts/invoice-status.test.mjs scripts/analytics.test.mjs",
+    "test": "node --test scripts/invoice-status.test.mjs scripts/analytics.test.mjs scripts/http-responses.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

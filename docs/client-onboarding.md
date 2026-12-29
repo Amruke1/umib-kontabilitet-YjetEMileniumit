@@ -2,7 +2,7 @@
 
 ## Modeli i kësaj faze
 
-Një instalim i Mini ERP i përket vetëm një biznesi. Për çdo klient të ri krijohet një databazë dhe shërbim i veçantë, me adresë, connection string dhe çelësa privatë të veçantë. Mos vendosni dy klientë në të njëjtën databazë: ky version nuk zbaton ndarje sipas kompanisë brenda një instalimi.
+Mini ERP mbështet disa biznese të izoluara brenda një instalimi, me skema PostgreSQL të veçanta për bizneset e reja. Regjistrimi publik krijon biznesin dhe administratorin e tij në një transaksion. Për një instalim të dedikuar me kod privat ndiqni hapat e mëposhtëm; për regjistrim publik ndiqni seksionin e fundit.
 
 ## Përgatitja nga ekipi
 
@@ -29,7 +29,7 @@ Instalimi i klientit fillon pa të dhëna provuese. Mos përdorni instalimin e t
 
 ## Kufijtë që mbeten
 
-Faturimi fiskal, deklarimet tatimore dhe pagesat kontabël duhen trajtuar sipas fushëveprimit të moduleve.
+Pagesat kontabël dhe raportet financiare janë të implementuara. Raporti i TVSH-së dhe faturat PDF janë demonstrative; faturimi fiskal i certifikuar dhe dorëzimi automatik i deklaratave tatimore nuk janë pjesë e projektit.
 
 ## Regjistrimi publik i bizneseve
 
