@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using MiniERP.Data;
 using MiniERP.Models;
 using MiniERP.Security;
+using MiniERP.Services;
 
 namespace MiniERP.Controllers;
 
@@ -25,7 +26,8 @@ public sealed class AuthController(
     WorkspaceProvisioner workspaces,
     IAntiforgery antiforgery,
     IOptions<AuthSetupOptions> setup,
-    PasswordRecovery recovery) : ControllerBase
+    PasswordRecovery recovery,
+    ActivityTrail activity) : ControllerBase
 {
     [HttpGet("csrf")]
     [AllowAnonymous]
@@ -65,7 +67,9 @@ public sealed class AuthController(
             await transaction.CommitAsync();
         }
         await signIn.SignInAsync(user, isPersistent: false);
-        return Ok(await Summary(user));
+        var summary = await Summary(user);
+        await RecordAuthentication(user, summary, "setup", 200);
+        return Ok(summary);
     }
 
     [HttpPost("register")]
@@ -94,7 +98,9 @@ public sealed class AuthController(
             await transaction.CommitAsync(ct);
         }
         await signIn.SignInAsync(user, isPersistent: false);
-        return StatusCode(StatusCodes.Status201Created, await Summary(user));
+        var summary = await Summary(user);
+        await RecordAuthentication(user, summary, "register", 201);
+        return StatusCode(StatusCodes.Status201Created, summary);
     }
 
     [HttpPost("login")]
@@ -108,7 +114,9 @@ public sealed class AuthController(
         var result = await signIn.PasswordSignInAsync(user, input.Password, isPersistent: false, lockoutOnFailure: true);
         if (!result.Succeeded)
             return Unauthorized(new ProblemDetails { Detail = "Emri i përdoruesit ose fjalëkalimi nuk është i saktë. Pas shumë tentativave, provoni më vonë." });
-        return Ok(await Summary(user));
+        var summary = await Summary(user);
+        await RecordAuthentication(user, summary, "login", 200);
+        return Ok(summary);
     }
 
     [HttpGet("me")]
@@ -194,9 +202,17 @@ public sealed class AuthController(
             return BadRequest(new ProblemDetails { Detail = "Llogaria ose kodi i rikuperimit nuk është i vlefshëm." });
         var result = await recovery.Reset(user, input.NewPassword);
         if (!result.Succeeded) return ValidationProblem(new ValidationProblemDetails(IdentitySetup.Errors(result)));
+        var summary = await Summary(user);
         await tx.CommitAsync();
+        await RecordAuthentication(user, summary, "recover-password", 204);
         return NoContent();
     }
+
+    // Anonymous authentication endpoints must use the account that was actually
+    // authenticated, not request-body identifiers or an earlier session's principal.
+    private Task RecordAuthentication(ApplicationUser user, UserSummary summary, string action, int status) =>
+        activity.RecordAsync(new ActivityActor(user.WorkspaceId, user.Id, summary.UserName, summary.Role),
+            "security", action, user.Id, status);
 
     private async Task<UserSummary> Summary(ApplicationUser user) => new(
         user.Id, user.UserName!, user.DisplayName, (await users.GetRolesAsync(user)).Single(), user.IsActive);
