@@ -38,6 +38,8 @@ public class HealthController(AppDbContext db, AuthDbContext auth, ILogger<Healt
             await db.StockMovements.AsNoTracking().Select(movement => movement.StockCountId).Take(1).ToArrayAsync(cancellationToken);
             await auth.Database.SqlQuery<string>($"SELECT auth.gmail_mailbox({"healthcheck@gmail.com"}) AS \"Value\"")
                 .SingleAsync(cancellationToken);
+            await auth.Database.SqlQuery<long>($"SELECT id AS \"Value\" FROM auth.activity_events LIMIT 1")
+                .ToArrayAsync(cancellationToken);
             return Ok(new { status = "ready" });
         }
         catch (Exception exception) when (exception is NpgsqlException or TimeoutException)

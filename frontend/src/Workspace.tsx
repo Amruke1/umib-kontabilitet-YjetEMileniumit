@@ -13,6 +13,7 @@ import InventoryDocuments from './pages/InventoryDocuments'
 import StockHistory from './pages/StockHistory'
 import Payments from './pages/Payments'
 import Accounting from './pages/Accounting'
+import Activity from './pages/Activity'
 import { logout } from './api/auth'
 import { ApiError } from './api/http'
 import { canReadCustomers, canWriteCustomers, roleLabels } from './types/User'
@@ -21,7 +22,7 @@ import type { UserAccount } from './types/User'
 const pageTitles = {
   profile: 'Profili im', business: 'Biznesi',
   overview: 'Përmbledhja', customers: 'Klientët', products: 'Produktet', suppliers: 'Furnitorët',
-  purchases: 'Blerjet', orders: 'Porositë', stock: 'Magazina', payments: 'Pagesat', accounting: 'Kontabiliteti', users: 'Përdoruesit',
+  purchases: 'Blerjet', orders: 'Porositë', stock: 'Magazina', payments: 'Pagesat', accounting: 'Kontabiliteti', users: 'Përdoruesit', activity: 'Aktivitetet',
 }
 
 export default function Workspace({ user, onSignedOut, onProfileUpdated }: { user: UserAccount; onSignedOut?: () => void; onProfileUpdated?: (user: UserAccount) => void }) {
@@ -77,6 +78,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
     { page: 'payments', icon: 'wallet', visible: canViewSuppliers },
     { page: 'accounting', icon: 'building', visible: canViewSuppliers },
     { page: 'users', icon: 'user', visible: user?.role === 'Administrator' },
+    { page: 'activity', icon: 'clipboard', visible: user?.role === 'Administrator' },
   ]
   const visiblePages = navigation.filter(item => item.visible)
   const shortcuts = user?.role === 'Warehouse' ? ['stock', 'purchases', 'orders']
@@ -128,6 +130,7 @@ export default function Workspace({ user, onSignedOut, onProfileUpdated }: { use
           : user && (page === 'orders' || (page === 'purchases' && canViewPurchases)) ? <InventoryDocuments business={business} key={page} kind={page === 'orders' ? 'sale' : 'purchase'} role={user.role} />
           : user && (page === 'products' || (page === 'suppliers' && canViewSuppliers)) ? <Catalog key={page} kind={page} role={user.role} />
           : page === 'customers' && canView ? <Customers customers={customers} setCustomers={setCustomers} loading={status === 'loading'} connected={available} retry={retry} canManage={canManage} />
+          : page === 'activity' && user?.role === 'Administrator' ? <Activity />
           : page === 'users' && user?.role === 'Administrator' ? <Users currentUser={user} />
           : page === 'profile' && user ? <Profile user={user} onUpdated={account => onProfileUpdated?.(account)} onAddStaff={() => navigate('users')} onSignOut={signOut} signingOut={signingOut} business={business} onBusinessSaved={setBusiness} /> : <>
           <section className="overview-hero" aria-labelledby="overview-title">

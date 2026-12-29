@@ -25,7 +25,13 @@ static string DatabaseConnection(IServiceProvider services)
         "or ConnectionStrings__DefaultConnection. See docs/database-setup.md.");
 }
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddScoped<ActivityTrail>();
+builder.Services.AddScoped<ActivityAuditFilter>();
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.AddService<ActivityAuditFilter>();
+});
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<AppDbContext>((services, options) => options.UseNpgsql(DatabaseConnection(services))
     .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, WorkspaceModelCacheKey>());
